@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+pymongo
+python-dotenv
+passlib[bcrypt]
+python-jose
+python-multipart
+cloudinary
+requests
+mercadopago
+reportlab
+pandas
+openpyxl

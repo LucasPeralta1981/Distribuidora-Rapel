@@ -1,0 +1,26 @@
+# Local secrets and environment files
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.staging.example
+
+# Dependencies and virtual environments
+**/node_modules/
+backend/venv/
+.venv/
+
+# Generated build, cache, and deployment output
+frontend/.next/
+frontend/out/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+frontend/.vercel/
+backend/.vercel/
+
+# Local operating-system files
+.DS_Store
+Thumbs.db
+desktop.ini

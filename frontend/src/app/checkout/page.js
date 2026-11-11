@@ -1,0 +1,661 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
+
+function suscribirCambiosDeSesion(callback) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
+
+function obtenerSesion() {
+  const usuario = getCurrentUser();
+  return usuario ? JSON.stringify(usuario) : null;
+}
+
+async function obtenerCarrito(email, signal) {
+  const respuesta = await authFetch(
+    `${API_URL}/carrito/${encodeURIComponent(email)}`,
+    { signal }
+  );
+  const datos = await respuesta.json();
+
+  if (!respuesta.ok) {
+    throw new Error(datos.detail || "No se pudo obtener el carrito.");
+  }
+
+  return datos;
+}
+
+
+export default function CheckoutPage() {
+  const [carrito, setCarrito] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [procesando, setProcesando] = useState(false);
+
+  const [medioPago, setMedioPago] = useState("EFECTIVO");
+  const [tipoEntrega, setTipoEntrega] = useState("RETIRO");
+  const [direccionEnvio, setDireccionEnvio] = useState("");
+  const [tarifaEnvio, setTarifaEnvio] = useState(null);
+
+  const [error, setError] = useState("");
+  const [pedidoCreado, setPedidoCreado] = useState(null);
+  const sesion = useSyncExternalStore(
+    suscribirCambiosDeSesion,
+    obtenerSesion,
+    () => null
+  );
+  const usuario = sesion ? JSON.parse(sesion) : null;
+  const clienteEmail = usuario?.email || "";
+  const subtotalProductos = Number(carrito?.total || 0);
+  const descuentoEstimado = Number(carrito?.descuento || 0);
+  const baseImponibleEstimada = Math.max(0, subtotalProductos - descuentoEstimado);
+  const ivaEstimado = Number((baseImponibleEstimada * 0.21).toFixed(2));
+  const costoEnvioEstimado = tipoEntrega === "ENVIO" ? Number(tarifaEnvio?.monto || 0) : 0;
+  const totalEstimado = baseImponibleEstimada + ivaEstimado + costoEnvioEstimado;
+
+  // ==========================================
+  // CARGAR CARRITO
+  // ==========================================
+
+  async function cargarCarrito(email = clienteEmail) {
+    try {
+      setCargando(true);
+      const datos = await obtenerCarrito(email || clienteEmail);
+      setCarrito(datos);
+      setError("");
+    } catch (err) {
+      console.error("Error cargando carrito:", err);
+
+      setError(
+        err.message || "No se pudo cargar el carrito."
+      );
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!clienteEmail) return undefined;
+
+    const controller = new AbortController();
+    let activa = true;
+
+    obtenerCarrito(clienteEmail, controller.signal)
+      .then((datos) => {
+        if (!activa) return;
+        setCarrito(datos);
+        setError("");
+      })
+      .catch((err) => {
+        if (!activa) return;
+        console.error("Error cargando carrito:", err);
+        setError(err.message || "No se pudo cargar el carrito.");
+      })
+      .finally(() => {
+        if (activa) setCargando(false);
+      });
+
+    return () => {
+      activa = false;
+      controller.abort();
+    };
+  }, [clienteEmail]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/envios/tarifa`, { signal: controller.signal })
+      .then(async (respuesta) => {
+        const datos = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) throw new Error(datos.detail || "No se pudo consultar el envío.");
+        setTarifaEnvio(datos);
+      })
+      .catch((err) => {
+        if (err.name !== "AbortError") setTarifaEnvio({ configurada: false, activa: false, monto: null });
+      });
+    return () => controller.abort();
+  }, []);
+
+  // ==========================================
+  // CREAR PEDIDO
+  // ==========================================
+
+  async function solicitarCheckoutUrl(pedidoId) {
+    const respuesta = await authFetch(
+      `${API_URL}/pagos/crear-link/${encodeURIComponent(pedidoId)}`,
+      { method: "POST" }
+    );
+    const datos = await respuesta.json();
+
+    if (!respuesta.ok) {
+      throw new Error(datos.detail || "No se pudo generar el link de pago.");
+    }
+
+    if (!datos.checkout_url) {
+      throw new Error("Mercado Pago no devolvió una URL de pago.");
+    }
+
+    return datos.checkout_url;
+  }
+
+  async function continuarAPago(pedidoId) {
+    try {
+      setProcesando(true);
+      setError("");
+      const checkoutUrl = await solicitarCheckoutUrl(pedidoId);
+      window.location.assign(checkoutUrl);
+    } catch (err) {
+      console.error("Error generando el pago:", err);
+      setError(err.message || "No se pudo iniciar el pago.");
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function crearPedido() {
+    if (tipoEntrega === "ENVIO" && !direccionEnvio.trim()) {
+      setError("Ingresá la dirección de entrega para continuar.");
+      return;
+    }
+
+    try {
+      setProcesando(true);
+      setError("");
+
+      const respuesta = await authFetch(
+        `${API_URL}/pedidos/crear-desde-carrito`,
+        {
+          method: "POST",
+
+          headers: {
+            "Content-Type": "application/json",
+          },
+
+          body: JSON.stringify({
+            cliente_email: clienteEmail,
+            medio_pago: medioPago,
+            cupon: carrito?.cupon || null,
+            tipo_entrega: tipoEntrega,
+            direccion_envio: tipoEntrega === "ENVIO" ? direccionEnvio.trim() : null,
+          }),
+        }
+      );
+
+      const datos = await respuesta.json();
+
+      if (!respuesta.ok) {
+        throw new Error(
+          datos.detail || "No se pudo crear el pedido"
+        );
+      }
+
+      if (!datos.pedido_id) {
+        throw new Error("El backend no devolvió el número del pedido.");
+      }
+
+      setPedidoCreado(datos);
+
+      if (medioPago === "MERCADOPAGO") {
+        const checkoutUrl = await solicitarCheckoutUrl(datos.pedido_id);
+        window.location.assign(checkoutUrl);
+      }
+    } catch (err) {
+      console.error("Error creando pedido:", err);
+
+      setError(
+        err.message || "No se pudo crear el pedido."
+      );
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  // ==========================================
+  // CARGANDO
+  // ==========================================
+
+  if (!clienteEmail) {
+    return (
+      <main className="min-h-screen bg-gray-50 p-8">
+        <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-center shadow-sm">
+          <h1 className="text-2xl font-bold">Iniciá sesión para continuar con la compra</h1>
+          <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 text-white">
+            Iniciar sesión
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (cargando) {
+    return (
+      <main className="min-h-screen bg-gray-50 p-8">
+        <div className="mx-auto max-w-5xl">
+          <p>Cargando datos de compra...</p>
+        </div>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // PEDIDO CREADO
+  // ==========================================
+
+  if (pedidoCreado) {
+    return (
+      <main className="min-h-screen bg-gray-50 p-8">
+        <div className="mx-auto max-w-3xl">
+
+          <div className="rounded-2xl bg-white p-8 shadow-sm">
+
+            {error && (
+              <div role="alert" className="mb-6 rounded-lg bg-red-100 p-4 text-red-800">
+                {error}
+              </div>
+            )}
+
+            <div className="mb-6 rounded-lg bg-green-100 p-5 text-green-800">
+              <h1 className="text-2xl font-bold">
+                Pedido creado correctamente
+              </h1>
+
+              <p className="mt-2">
+                Tu pedido fue registrado en RAPEL.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+
+              <div>
+                <p className="text-sm text-gray-500">
+                  Número de pedido
+                </p>
+
+                <p className="font-mono font-semibold">
+                  {pedidoCreado.pedido_id}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">
+                  Medio de pago
+                </p>
+
+                <p className="font-semibold">
+                  {medioPago}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">
+                  Estado del pedido
+                </p>
+
+                <p className="font-semibold text-orange-600">
+                  {pedidoCreado.estado || "PENDIENTE"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-sm text-gray-500">
+                  Estado del pago
+                </p>
+
+                <p className="font-semibold text-orange-600">
+                  {pedidoCreado.estado_pago || "PENDIENTE"}
+                </p>
+              </div>
+
+              <div className="border-t pt-5">
+
+                <p className="text-sm text-gray-500">
+                  Total
+                </p>
+
+                <p className="text-3xl font-bold">
+                  $
+                  {Number(
+                    pedidoCreado.total || 0
+                  ).toLocaleString("es-AR")}
+                </p>
+                {Number(pedidoCreado.costo_envio || 0) > 0 && <p className="mt-2 text-sm text-gray-600">Incluye envío: ${Number(pedidoCreado.costo_envio).toLocaleString("es-AR")}</p>}
+
+              </div>
+
+            </div>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+
+              {medioPago === "MERCADOPAGO" && (
+                <button
+                  type="button"
+                  onClick={() => continuarAPago(pedidoCreado.pedido_id)}
+                  disabled={procesando}
+                  className="rounded-lg bg-black px-5 py-3 text-center font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                >
+                  {procesando ? "Conectando con Mercado Pago..." : "Pagar con Mercado Pago"}
+                </button>
+              )}
+
+              <Link
+                href="/productos"
+                className="rounded-lg border px-5 py-3 text-center hover:bg-gray-100"
+              >
+                Seguir comprando
+              </Link>
+
+              <Link
+                href={`/pedidos/${pedidoCreado.pedido_id}`}
+                className="rounded-lg bg-black px-5 py-3 text-center font-semibold text-white hover:bg-gray-800"
+              >
+                Ver pedido
+              </Link>
+
+            </div>
+
+          </div>
+
+        </div>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // CARRITO VACÍO
+  // ==========================================
+
+  if (!carrito || !carrito.items || carrito.items.length === 0) {
+    return (
+      <main className="min-h-screen bg-gray-50 p-8">
+        <div className="mx-auto max-w-3xl">
+
+          <div className="rounded-2xl bg-white p-8 text-center shadow-sm">
+
+            <h1 className="text-2xl font-bold">
+              No hay productos para comprar
+            </h1>
+
+            <p className="mt-3 text-gray-600">
+              Tu carrito está vacío.
+            </p>
+
+            <Link
+              href="/productos"
+              className="mt-6 inline-block rounded-lg bg-black px-6 py-3 font-semibold text-white"
+            >
+              Ver productos
+            </Link>
+
+          </div>
+
+        </div>
+      </main>
+    );
+  }
+
+  // ==========================================
+  // PANTALLA CHECKOUT
+  // ==========================================
+
+  return (
+    <main className="min-h-screen bg-gray-50 p-8">
+
+      <div className="mx-auto max-w-5xl">
+
+        {/* ENCABEZADO */}
+
+        <div className="mb-8">
+
+          <Link
+            href="/carrito"
+            className="text-sm text-gray-600 hover:text-black"
+          >
+            ← Volver al carrito
+          </Link>
+
+          <h1 className="mt-4 text-3xl font-bold">
+            Confirmar compra
+          </h1>
+
+          <p className="mt-2 text-gray-600">
+            Cliente: {clienteEmail}
+          </p>
+
+        </div>
+
+        {/* ERROR */}
+
+        {error && (
+          <div className="mb-6 rounded-lg bg-red-100 p-4 text-red-800">
+            {error}
+          </div>
+        )}
+
+        <div className="grid gap-8 lg:grid-cols-3">
+
+          {/* PRODUCTOS */}
+
+          <div className="space-y-4 lg:col-span-2">
+
+            <div className="rounded-xl bg-white p-6 shadow-sm">
+
+              <h2 className="text-xl font-bold">
+                Productos
+              </h2>
+
+              <div className="mt-5 space-y-4">
+
+                {carrito.items.map((item) => (
+
+                  <div
+                    key={item.codigo}
+                    className="flex items-center justify-between border-b pb-4"
+                  >
+
+                    <div>
+
+                      <p className="font-semibold">
+                        {item.nombre}
+                      </p>
+
+                      <p className="text-sm text-gray-500">
+                        Código: {item.codigo}
+                      </p>
+
+                      <p className="text-sm text-gray-500">
+                        Cantidad: {item.cantidad}
+                      </p>
+
+                    </div>
+
+                    <p className="font-semibold">
+                      $
+                      {Number(
+                        item.subtotal
+                      ).toLocaleString("es-AR")}
+                    </p>
+
+                  </div>
+
+                ))}
+
+              </div>
+
+            </div>
+
+            {/* ENTREGA */}
+
+            <div className="rounded-xl bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-bold">Entrega</h2>
+              <p className="mt-2 text-sm text-gray-500">Elegí cómo recibir tu pedido. La tarifa se toma de la configuración de RAPEL.</p>
+              <div className="mt-5 space-y-3">
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-gray-50">
+                  <input type="radio" name="tipo_entrega" value="RETIRO" checked={tipoEntrega === "RETIRO"} onChange={() => setTipoEntrega("RETIRO")} className="mt-1" />
+                  <span><strong className="block">Retiro</strong><span className="text-sm text-gray-500">Sin cargo de envío.</span></span>
+                </label>
+                <label className={`flex items-start gap-3 rounded-lg border p-4 ${tarifaEnvio?.activa ? "cursor-pointer hover:bg-gray-50" : "cursor-not-allowed bg-slate-50 opacity-70"}`}>
+                  <input type="radio" name="tipo_entrega" value="ENVIO" disabled={!tarifaEnvio?.activa} checked={tipoEntrega === "ENVIO"} onChange={() => setTipoEntrega("ENVIO")} className="mt-1" />
+                  <span><strong className="block">Envío a domicilio</strong><span className="text-sm text-gray-500">{tarifaEnvio?.activa ? `Tarifa fija: $${Number(tarifaEnvio.monto).toLocaleString("es-AR")}` : "Disponible cuando RAPEL configure la tarifa."}</span></span>
+                </label>
+              </div>
+              {tipoEntrega === "ENVIO" && <label className="mt-4 block text-sm font-medium text-slate-700">Dirección de entrega<input required maxLength={300} autoComplete="street-address" value={direccionEnvio} onChange={(e) => setDireccionEnvio(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Calle, número, localidad y provincia" /></label>}
+            </div>
+
+            {/* MEDIO DE PAGO */}
+
+            <div className="rounded-xl bg-white p-6 shadow-sm">
+
+              <h2 className="text-xl font-bold">
+                Medio de pago
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Seleccioná cómo vas a realizar el pago.
+              </p>
+
+              <div className="mt-5 space-y-3">
+
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-gray-50">
+
+                  <input
+                    type="radio"
+                    name="medio_pago"
+                    value="EFECTIVO"
+                    checked={medioPago === "EFECTIVO"}
+                    onChange={(e) =>
+                      setMedioPago(e.target.value)
+                    }
+                  />
+
+                  <div>
+                    <p className="font-semibold">
+                      Efectivo
+                    </p>
+
+                    <p className="text-sm text-gray-500">
+                      Pago manual / efectivo.
+                    </p>
+                  </div>
+
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-gray-50">
+
+                  <input
+                    type="radio"
+                    name="medio_pago"
+                    value="MERCADOPAGO"
+                    checked={medioPago === "MERCADOPAGO"}
+                    onChange={(e) =>
+                      setMedioPago(e.target.value)
+                    }
+                  />
+
+                  <div>
+                    <p className="font-semibold">
+                      Mercado Pago
+                    </p>
+
+                    <p className="text-sm text-gray-500">
+                      Generar pago mediante Mercado Pago.
+                    </p>
+                  </div>
+
+                </label>
+
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* RESUMEN */}
+
+          <div>
+
+            <div className="sticky top-6 rounded-xl bg-white p-6 shadow-sm">
+
+              <h2 className="text-xl font-bold">
+                Resumen
+              </h2>
+
+              <div className="mt-6 space-y-4 border-t pt-5">
+
+                <div className="flex justify-between">
+
+                  <span className="text-gray-600">
+                    Productos
+                  </span>
+
+                  <span>
+                    {carrito.items.length}
+                  </span>
+
+                </div>
+
+                <div className="flex justify-between">
+
+                  <span className="text-gray-600">
+                    Subtotal
+                  </span>
+
+                  <span>
+                    $
+                    {subtotalProductos.toLocaleString("es-AR")}
+                  </span>
+
+                </div>
+
+                {descuentoEstimado > 0 && <div className="flex justify-between text-green-700"><span>Descuento</span><span>− ${descuentoEstimado.toLocaleString("es-AR")}</span></div>}
+
+                <div className="flex justify-between text-sm"><span className="text-gray-600">IVA estimado (21%)</span><span>${ivaEstimado.toLocaleString("es-AR")}</span></div>
+
+                <div className="flex justify-between text-sm"><span className="text-gray-600">Envío</span><span>{tipoEntrega === "ENVIO" ? `$${costoEnvioEstimado.toLocaleString("es-AR")}` : "Retiro sin cargo"}</span></div>
+
+                <div className="border-t pt-4">
+
+                  <div className="flex justify-between text-xl">
+
+                    <span className="font-semibold">
+                      Total
+                    </span>
+
+                    <span className="font-bold">
+                      ${totalEstimado.toLocaleString("es-AR")}
+                    </span>
+
+                  </div>
+
+                </div>
+
+              </div>
+
+              <button
+                onClick={crearPedido}
+                disabled={procesando}
+                className="mt-6 w-full rounded-lg bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+              >
+                {procesando
+                  ? (medioPago === "MERCADOPAGO" ? "Preparando pago..." : "Creando pedido...")
+                  : (medioPago === "MERCADOPAGO" ? "Crear pedido y pagar" : "Confirmar pedido")}
+              </button>
+
+              <p className="mt-3 text-center text-sm text-gray-500">
+                {medioPago === "MERCADOPAGO"
+                  ? "Se registrará tu pedido y continuarás a Mercado Pago para pagar."
+                  : "Al confirmar, se registrará tu pedido."}
+              </p>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </main>
+  );
+}

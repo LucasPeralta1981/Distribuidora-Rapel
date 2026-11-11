@@ -1,0 +1,474 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export default function AdminPedidosPage() {
+  const [pedidos, setPedidos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [filtro, setFiltro] = useState("pendientes"); // Estado inicial: pendientes
+  const [mensaje, setMensaje] = useState(null);
+  const [pedidoEnProceso, setPedidoEnProceso] = useState("");
+  const [seccion, setSeccion] = useState("pedidos");
+  const router = useRouter();
+
+  const cargarPedidos = useCallback(async (estado, signal) => {
+    const token = localStorage.getItem("token");
+    let endpoint = "";
+
+    switch(estado) {
+      case "pendientes": endpoint = "/admin/pedidos/pendientes"; break;
+      case "preparando": endpoint = "/admin/pedidos/preparando"; break;
+      case "despachados": endpoint = "/admin/pedidos/despachados"; break;
+      case "entregados": endpoint = "/admin/pedidos/entregados"; break;
+      case "cancelados": endpoint = "/admin/pedidos/cancelados"; break;
+      default: endpoint = "/admin/pedidos";
+    }
+
+    try {
+      const res = await fetch(`${API_URL}${endpoint}`, {
+        headers: { 
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        signal,
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (!Array.isArray(data)) throw new Error("El servidor devolvió un formato de pedidos inesperado.");
+        setPedidos(data);
+      } else {
+        throw new Error(data.detail || "No se pudieron cargar los pedidos.");
+      }
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      console.error("Error de conexión:", err);
+      setMensaje({ tipo: "error", texto: err.message || "No se pudieron cargar los pedidos." });
+      setPedidos([]);
+    } finally {
+      if (!signal?.aborted) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (seccion !== "pedidos") return undefined;
+    const tipo = localStorage.getItem("userRole") || localStorage.getItem("userTipo");
+    if (!tipo || tipo.toUpperCase() !== "ADMIN") {
+      router.replace("/login");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    const request = window.setTimeout(() => cargarPedidos(filtro, controller.signal), 0);
+    return () => {
+      window.clearTimeout(request);
+      controller.abort();
+    };
+  }, [cargarPedidos, filtro, router, seccion]);
+
+  // Función para cambiar el estado del pedido
+  const cambiarEstado = async (pedidoId, nuevoEstado) => {
+    const endpointMap = {
+      "preparar": `/admin/pedido/${pedidoId}/preparar`,
+      "despachar": `/admin/pedido/${pedidoId}/despachar`,
+      "entregar": `/admin/pedido/${pedidoId}/entregar`,
+      "cancelar": `/admin/pedido/${pedidoId}/cancelar`
+    };
+
+    const endpoint = endpointMap[nuevoEstado];
+    if (!endpoint) return;
+
+    setPedidoEnProceso(pedidoId);
+    setMensaje(null);
+    const token = localStorage.getItem("token");
+
+    try {
+      const res = await fetch(`${API_URL}${endpoint}`, {
+        method: "PUT",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        }
+      });
+
+      if (res.ok) {
+        await cargarPedidos(filtro);
+        const resultado = { preparar: "preparación", despachar: "despacho", entregar: "entrega", cancelar: "cancelación" }[nuevoEstado];
+        setMensaje({ tipo: "exito", texto: `El pedido ${pedidoId} pasó a ${resultado}.` });
+      } else {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || "Error al actualizar el pedido");
+      }
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message || "No se pudo actualizar el pedido." });
+    } finally {
+      setPedidoEnProceso("");
+    }
+  };
+
+  // Formatear estado para mostrar en la tabla
+  const obtenerEstadoTexto = (estado) => {
+    switch(String(estado || "").toUpperCase()) {
+      case "PENDIENTE": return "Pendiente";
+      case "PREPARANDO": return "Preparando";
+      case "DESPACHADO": return "Despachado";
+      case "ENTREGADO": return "Entregado";
+      case "CANCELADO": return "Cancelado";
+      default: return estado || "Sin estado";
+    }
+  };
+
+  // Colores para los estados
+  const obtenerColorEstado = (estado) => {
+    switch(String(estado || "").toUpperCase()) {
+      case "PENDIENTE": return "bg-yellow-100 text-yellow-800 border-yellow-300";
+      case "PREPARANDO": return "bg-blue-100 text-blue-800 border-blue-300";
+      case "DESPACHADO": return "bg-purple-100 text-purple-800 border-purple-300";
+      case "ENTREGADO": return "bg-green-100 text-green-800 border-green-300";
+      case "CANCELADO": return "bg-red-100 text-red-800 border-red-300";
+      default: return "bg-gray-100 text-gray-800 border-gray-300";
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Encabezado */}
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Gestión de pedidos - RAPEL</h1>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => router.push("/admin/dashboard")}
+              className="bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800 font-semibold transition"
+            >
+              Resumen
+            </button>
+            <button 
+              onClick={() => router.push("/admin/cargar-producto")}
+              className="bg-[#28499a] text-white px-4 py-2 rounded-lg hover:bg-[#1b3474] font-semibold transition"
+            >
+              ➕ Cargar o importar productos
+            </button>
+            <button 
+              onClick={() => router.push("/")} 
+              className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 font-semibold transition"
+            >
+              Volver al Inicio
+            </button>
+          </div>
+        </div>
+
+        <nav aria-label="Administración" className="mb-6 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+          {[
+            ["pedidos", "Pedidos"],
+            ["clientes", "Clientes"],
+            ["proveedores", "Proveedores"],
+            ["envios", "Envíos"],
+          ].map(([id, etiqueta]) => (
+            <button key={id} type="button" aria-pressed={seccion === id} onClick={() => setSeccion(id)} className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition ${seccion === id ? "bg-[#173274] text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+              {etiqueta}
+            </button>
+          ))}
+        </nav>
+
+        {mensaje && (
+          <div
+            role={mensaje.tipo === "error" ? "alert" : "status"}
+            className={`mb-5 rounded-lg p-4 ${mensaje.tipo === "error" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}
+          >
+            {mensaje.texto}
+          </div>
+        )}
+
+        {seccion === "clientes" && <PanelClientes />}
+        {seccion === "proveedores" && <PanelProveedores />}
+        {seccion === "envios" && <PanelEnvios />}
+
+        {seccion === "pedidos" && <>
+        {/* Filtros de Estado */}
+        <div className="bg-white p-4 rounded-lg shadow mb-6">
+          <h2 className="text-lg font-semibold text-gray-700 mb-3">Filtrar por Estado:</h2>
+          <div className="flex gap-2 flex-wrap">
+            {[
+              { id: "pendientes", label: "Pendientes" },
+              { id: "preparando", label: "Preparando" },
+              { id: "despachados", label: "Despachados" },
+              { id: "entregados", label: "Entregados" },
+              { id: "cancelados", label: "Cancelados" }
+            ].map((estado) => (
+              <button
+                key={estado.id}
+                type="button"
+                aria-pressed={filtro === estado.id}
+                onClick={() => {
+                  if (filtro === estado.id) return;
+                  setLoading(true);
+                  setMensaje(null);
+                  setFiltro(estado.id);
+                }}
+                className={`px-4 py-2 rounded-lg font-medium transition ${
+                  filtro === estado.id 
+                    ? "bg-black text-white shadow-md" 
+                    : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                }`}
+              >
+                {estado.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Lista de Pedidos */}
+        {loading ? (
+          <div className="bg-white p-8 rounded-lg shadow text-center">
+            <p className="text-gray-500 text-lg">Cargando pedidos...</p>
+          </div>
+        ) : pedidos.length === 0 ? (
+          <div className="bg-white p-8 rounded-lg shadow text-center">
+            <p className="text-gray-500 text-lg">No hay pedidos en esta categoría.</p>
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg shadow overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="min-w-full">
+                <thead className="bg-gray-50 border-b">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      # Pedido
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Cliente
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Total
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Estado Actual
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {pedidos.map((pedido) => (
+                    <tr key={pedido._id} className="hover:bg-gray-50 transition">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        #{pedido._id}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                        <div className="font-medium">{pedido.cliente_email || "Sin email"}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold">
+                        ${Number(pedido.total || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full border ${obtenerColorEstado(pedido.estado)}`}>
+                          {obtenerEstadoTexto(pedido.estado)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm space-x-2">
+                        {/* Botones dinámicos según el estado actual */}
+                        {pedido.estado === "PENDIENTE" && (
+                          <button 
+                            type="button"
+                            onClick={() => cambiarEstado(pedido._id, "preparar")}
+                            disabled={pedidoEnProceso === pedido._id}
+                            className="text-blue-600 hover:text-blue-900 font-medium border border-blue-600 px-2 py-1 rounded hover:bg-blue-50 transition"
+                          >
+                            Preparar
+                          </button>
+                        )}
+                        {pedido.estado === "PREPARANDO" && (
+                          <button 
+                            type="button"
+                            onClick={() => cambiarEstado(pedido._id, "despachar")}
+                            disabled={pedidoEnProceso === pedido._id}
+                            className="text-purple-600 hover:text-purple-900 font-medium border border-purple-600 px-2 py-1 rounded hover:bg-purple-50 transition"
+                          >
+                            Despachar
+                          </button>
+                        )}
+                        {pedido.estado === "DESPACHADO" && (
+                          <button 
+                            type="button"
+                            onClick={() => cambiarEstado(pedido._id, "entregar")}
+                            disabled={pedidoEnProceso === pedido._id}
+                            className="text-green-600 hover:text-green-900 font-medium border border-green-600 px-2 py-1 rounded hover:bg-green-50 transition"
+                          >
+                            Entregar
+                          </button>
+                        )}
+                        {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
+                          <button 
+                            type="button"
+                            onClick={() => cambiarEstado(pedido._id, "cancelar")}
+                            disabled={pedidoEnProceso === pedido._id}
+                            className="text-red-600 hover:text-red-900 font-medium border border-red-600 px-2 py-1 rounded hover:bg-red-50 transition"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        </>}
+      </div>
+    </div>
+  );
+}
+
+async function solicitudAdmin(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${localStorage.getItem("token") || ""}`);
+  if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const respuesta = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (!respuesta.ok) {
+    const detalle = Array.isArray(datos.detail) ? datos.detail.map((item) => item.msg).filter(Boolean).join(" ") : datos.detail;
+    throw new Error(detalle || "No se pudo completar la operación.");
+  }
+  return datos;
+}
+
+function PanelClientes() {
+  const formularioInicial = { tipo: "B2C", nombre: "", email: "", telefono: "", password: "", empresa: "", cuit: "", direccion: "", localidad: "", provincia: "" };
+  const [clientes, setClientes] = useState([]);
+  const [formulario, setFormulario] = useState(formularioInicial);
+  const [mensaje, setMensaje] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const esB2B = formulario.tipo === "B2B";
+
+  const cargar = async () => {
+    try { setClientes(await solicitudAdmin("/clientes/")); }
+    catch (error) { setMensaje(error.message); }
+  };
+  useEffect(() => {
+    let vigente = true;
+    solicitudAdmin("/clientes/").then((datos) => { if (vigente) setClientes(datos); }).catch((error) => { if (vigente) setMensaje(error.message); });
+    return () => { vigente = false; };
+  }, []);
+
+  const crear = async (evento) => {
+    evento.preventDefault(); setCargando(true); setMensaje("");
+    try {
+      const resultado = await solicitudAdmin("/clientes/", { method: "POST", body: JSON.stringify(formulario) });
+      setMensaje(`Cuenta ${resultado.tipo || formulario.tipo} creada. La persona deberá cambiar la contraseña temporal al ingresar.`);
+      setFormulario(formularioInicial);
+      await cargar();
+    } catch (error) { setMensaje(error.message); }
+    finally { setCargando(false); }
+  };
+
+  const campo = (key, label, type = "text", required = false, extra = {}) => (
+    <label key={key} className="block text-sm font-medium text-slate-700">{label}{required && " *"}<input required={required} type={type} value={formulario[key]} onChange={(e) => setFormulario((actual) => ({ ...actual, [key]: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" {...extra} /></label>
+  );
+
+  return <section className="grid gap-5 lg:grid-cols-[minmax(300px,0.8fr)_1.2fr]">
+    <form onSubmit={crear} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div><h2 className="text-xl font-bold text-[#173274]">Abrir cuenta de cliente</h2><p className="mt-1 text-sm text-slate-600">La cuenta queda con permisos de cliente y contraseña temporal. Al iniciar, deberá reemplazarla.</p></div>
+      <label className="block text-sm font-medium text-slate-700">Tipo de cuenta *<select required value={formulario.tipo} onChange={(e) => setFormulario((actual) => ({ ...actual, tipo: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2"><option value="B2C">Particular (B2C)</option><option value="B2B">Empresa (B2B)</option></select></label>
+      {campo("nombre", esB2B ? "Persona de contacto" : "Nombre y apellido", "text", true)}
+      {campo("email", "Email", "email", true, { autoComplete: "email", autoCapitalize: "none" })}
+      {campo("telefono", "Teléfono", "tel", true, { autoComplete: "tel" })}
+      {esB2B && <div className="space-y-4 rounded-lg border border-sky-100 bg-sky-50 p-4"><h3 className="font-semibold text-[#173274]">Datos de la empresa</h3>{campo("empresa", "Razón social", "text", true, { autoComplete: "organization" })}{campo("cuit", "CUIT", "text", true, { inputMode: "numeric", maxLength: 13, placeholder: "20-12345678-6" })}{campo("direccion", "Dirección", "text", true, { autoComplete: "street-address" })}<div className="grid gap-3 sm:grid-cols-2">{campo("localidad", "Localidad")}{campo("provincia", "Provincia")}</div><p className="text-xs leading-5 text-slate-600">El CUIT debe tener 11 dígitos válidos. La cuenta empresa se crea con lista mayorista.</p></div>}
+      {campo("password", "Contraseña temporal (12 caracteres o más)", "password", true, { minLength: 12, autoComplete: "new-password" })}
+      {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
+      <button disabled={cargando} className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Crear cuenta"}</button>
+      <p className="text-xs leading-5 text-slate-500">El registro público sigue creando cuentas particulares. Las cuentas B2B se abren desde aquí para que el equipo valide el CUIT.</p>
+    </form>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="border-b border-slate-200 p-5"><h2 className="font-bold text-slate-900">Clientes registrados</h2><p className="mt-1 text-sm text-slate-500">{clientes.length} cuenta(s)</p></div>
+      {clientes.length ? <ul className="divide-y divide-slate-100">{clientes.map((cliente) => <li key={cliente._id || cliente.email} className="flex flex-wrap justify-between gap-2 px-5 py-4"><div><p className="font-semibold text-slate-900">{cliente.nombre} <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${cliente.tipo === "B2B" ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-700"}`}>{cliente.tipo || "B2C"}</span></p><p className="text-sm text-slate-600">{cliente.email} · {cliente.telefono}</p>{cliente.tipo === "B2B" && <p className="mt-1 text-xs text-slate-500">{[cliente.empresa, cliente.cuit, cliente.direccion, cliente.localidad, cliente.provincia].filter(Boolean).join(" · ")}</p>}</div><span className={`h-fit rounded-full px-3 py-1 text-xs font-semibold ${cliente.activo === false ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}>{cliente.activo === false ? "Inactivo" : "Activo"}</span></li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no hay cuentas para mostrar.</p>}
+    </div>
+  </section>;
+}
+function PanelProveedores() {
+  const [proveedores, setProveedores] = useState([]);
+  const [formulario, setFormulario] = useState({ empresa: "", contacto: "", email: "", telefono: "", cuit: "", sitio_web: "", direccion: "", notas: "" });
+  const [mensaje, setMensaje] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const cargar = async () => {
+    try { setProveedores(await solicitudAdmin("/proveedores/")); }
+    catch (error) { setMensaje(error.message); }
+  };
+  useEffect(() => {
+    let vigente = true;
+    solicitudAdmin("/proveedores/").then((datos) => { if (vigente) setProveedores(datos); }).catch((error) => { if (vigente) setMensaje(error.message); });
+    return () => { vigente = false; };
+  }, []);
+  const guardar = async (evento) => {
+    evento.preventDefault(); setCargando(true); setMensaje("");
+    try {
+      await solicitudAdmin("/proveedores/", { method: "POST", body: JSON.stringify(formulario) });
+      setMensaje("Proveedor guardado.");
+      setFormulario({ empresa: "", contacto: "", email: "", telefono: "", cuit: "", sitio_web: "", direccion: "", notas: "" });
+      await cargar();
+    } catch (error) { setMensaje(error.message); }
+    finally { setCargando(false); }
+  };
+  const desactivar = async (proveedor) => {
+    if (!window.confirm(`¿Desactivar a ${proveedor.empresa}?`)) return;
+    try { await solicitudAdmin(`/proveedores/${proveedor._id}`, { method: "DELETE" }); setMensaje("Proveedor desactivado."); await cargar(); }
+    catch (error) { setMensaje(error.message); }
+  };
+  const campos = [["empresa", "Empresa *"], ["contacto", "Persona de contacto"], ["email", "Email"], ["telefono", "Teléfono"], ["cuit", "CUIT"], ["sitio_web", "Sitio web"], ["direccion", "Dirección"]];
+  return <section className="grid gap-5 lg:grid-cols-[minmax(300px,0.8fr)_1.2fr]">
+    <form onSubmit={guardar} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div><h2 className="text-xl font-bold text-[#173274]">Cargar proveedor</h2><p className="mt-1 text-sm text-slate-600">Ficha interna para organizar contactos y fuentes de productos; no crea un acceso al sistema.</p></div>
+      <div className="grid gap-3 sm:grid-cols-2">{campos.map(([campo, etiqueta]) => <label key={campo} className="block text-sm font-medium text-slate-700">{etiqueta}<input required={campo === "empresa"} type={campo === "email" ? "email" : "text"} value={formulario[campo]} onChange={(e) => setFormulario((actual) => ({ ...actual, [campo]: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>)}</div>
+      <label className="block text-sm font-medium text-slate-700">Notas<textarea rows={3} value={formulario.notas} onChange={(e) => setFormulario((actual) => ({ ...actual, notas: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+      {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
+      <button disabled={cargando} className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar proveedor"}</button>
+    </form>
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 p-5"><h2 className="font-bold text-slate-900">Proveedores</h2><p className="mt-1 text-sm text-slate-500">{proveedores.length} ficha(s)</p></div>
+      {proveedores.length ? <ul className="divide-y divide-slate-100">{proveedores.map((proveedor) => <li key={proveedor._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="font-semibold text-slate-900">{proveedor.empresa}</p><p className="text-sm text-slate-600">{[proveedor.contacto, proveedor.email, proveedor.telefono].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>{proveedor.sitio_web && <a className="text-sm text-[#28499a] underline" href={proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`} target="_blank" rel="noreferrer">Abrir sitio</a>}</div>{proveedor.activo !== false && <div className="flex flex-wrap items-center gap-2"><a href={`/admin/cargar-producto?${new URLSearchParams({ proveedor: proveedor.empresa, sitio: proveedor.sitio_web ? (proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`) : "" })}`} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] hover:bg-blue-50">Cargar producto</a><button type="button" onClick={() => desactivar(proveedor)} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Desactivar</button></div>}</li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no hay proveedores cargados.</p>}
+    </div>
+  </section>;
+}
+
+function PanelEnvios() {
+  const [monto, setMonto] = useState("");
+  const [activa, setActiva] = useState(false);
+  const [configurada, setConfigurada] = useState(false);
+  const [mensaje, setMensaje] = useState("");
+  const [cargando, setCargando] = useState(false);
+  useEffect(() => {
+    let vigente = true;
+    fetch(`${API_URL}/envios/tarifa`).then((respuesta) => respuesta.json()).then((datos) => {
+      if (!vigente) return;
+      setConfigurada(Boolean(datos.configurada));
+      setActiva(Boolean(datos.activa));
+      setMonto(datos.monto == null ? "" : String(datos.monto));
+    }).catch(() => { if (vigente) setMensaje("No se pudo leer la tarifa actual."); });
+    return () => { vigente = false; };
+  }, []);
+  const guardar = async (evento) => {
+    evento.preventDefault(); setCargando(true); setMensaje("");
+    try {
+      const valor = Number(monto);
+      if (!Number.isFinite(valor) || valor < 0) throw new Error("Ingresá una tarifa válida, igual o mayor que cero.");
+      await solicitudAdmin("/envios/tarifa", { method: "PUT", body: JSON.stringify({ monto: valor, activa }) });
+      setConfigurada(true); setMensaje(activa ? "Tarifa guardada. Ya aparece en el checkout y se suma al pedido." : "Tarifa guardada y desactivada. El checkout sólo ofrecerá retiro.");
+    } catch (error) { setMensaje(error.message); }
+    finally { setCargando(false); }
+  };
+  return <section className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+    <h2 className="text-xl font-bold text-[#173274]">Costo de envío</h2>
+    <p className="mt-2 text-sm leading-6 text-slate-600">Configurá una tarifa fija por pedido. El monto se consulta y suma en el servidor; no se acepta el valor enviado por el navegador. Si todavía no definiste el precio, dejala desactivada.</p>
+    <form onSubmit={guardar} className="mt-5 space-y-4">
+      <label className="block text-sm font-semibold text-slate-700">Importe en pesos argentinos<input required type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 text-lg" placeholder="Ej.: 4500" /></label>
+      <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-4"><input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} className="mt-1 h-4 w-4 accent-[#28499a]" /><span><strong className="block text-sm text-slate-800">Ofrecer envío a domicilio</strong><span className="text-sm text-slate-600">Tarifa fija por pedido, editable cuando cambien tus costos.</span></span></label>
+      <p className="text-xs text-slate-500">{configurada ? "Hay una tarifa guardada." : "Todavía no hay tarifa guardada."} La modalidad por zona o código postal puede agregarse cuando definamos esas reglas.</p>
+      {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
+      <button disabled={cargando} className="rounded-lg bg-[#28499a] px-5 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar tarifa"}</button>
+    </form>
+  </section>;
+}
