@@ -108,6 +108,54 @@ export default function AdminPedidosPage() {
     }
   };
 
+  const [medioPago, setMedioPago] = useState({});
+
+  const registrarPago = async (pedidoId) => {
+    setPedidoEnProceso(pedidoId);
+    setMensaje(null);
+    try {
+      const datos = await solicitudAdmin(`/admin/pedido/${pedidoId}/registrar-pago`, {
+        method: "PUT",
+        body: JSON.stringify({ medio: medioPago[pedidoId] || "EFECTIVO" }),
+      });
+      await cargarPedidos(filtro);
+      setMensaje({
+        tipo: "exito",
+        texto: datos.numero_factura
+          ? `Pago registrado. Factura N° ${datos.numero_factura} generada.`
+          : "Pago registrado.",
+      });
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message || "No se pudo registrar el pago." });
+    } finally {
+      setPedidoEnProceso("");
+    }
+  };
+
+  const descargarFactura = async (pedidoId) => {
+    setPedidoEnProceso(pedidoId);
+    setMensaje(null);
+    try {
+      const respuesta = await fetch(`${API_URL}/facturas/pdf/${pedidoId}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
+      });
+      if (!respuesta.ok) {
+        const datos = await respuesta.json().catch(() => ({}));
+        throw new Error(datos.detail || "No se pudo descargar la factura.");
+      }
+      const url = URL.createObjectURL(await respuesta.blob());
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `factura-${pedidoId}.pdf`;
+      enlace.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message || "No se pudo descargar la factura." });
+    } finally {
+      setPedidoEnProceso("");
+    }
+  };
+
   // Formatear estado para mostrar en la tabla
   const obtenerEstadoTexto = (estado) => {
     switch(String(estado || "").toUpperCase()) {
@@ -166,6 +214,7 @@ export default function AdminPedidosPage() {
             ["pedidos", "Pedidos"],
             ["clientes", "Clientes"],
             ["proveedores", "Proveedores"],
+            ["compras", "Compras a proveedor"],
             ["envios", "Envíos"],
           ].map(([id, etiqueta]) => (
             <button key={id} type="button" aria-pressed={seccion === id} onClick={() => setSeccion(id)} className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition ${seccion === id ? "bg-[#173274] text-white" : "text-slate-700 hover:bg-slate-100"}`}>
@@ -185,6 +234,7 @@ export default function AdminPedidosPage() {
 
         {seccion === "clientes" && <PanelClientes />}
         {seccion === "proveedores" && <PanelProveedores />}
+        {seccion === "compras" && <PanelCompras />}
         {seccion === "envios" && <PanelEnvios />}
 
         {seccion === "pedidos" && <>
@@ -300,6 +350,40 @@ export default function AdminPedidosPage() {
                             className="text-green-600 hover:text-green-900 font-medium border border-green-600 px-2 py-1 rounded hover:bg-green-50 transition"
                           >
                             Entregar
+                          </button>
+                        )}
+                        {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
+                          <span className="inline-flex items-center gap-1">
+                            <select
+                              aria-label="Medio de pago"
+                              value={medioPago[pedido._id] || "EFECTIVO"}
+                              onChange={(e) => setMedioPago({ ...medioPago, [pedido._id]: e.target.value })}
+                              className="rounded border border-emerald-600 px-1 py-1 text-xs"
+                            >
+                              <option value="EFECTIVO">Efectivo</option>
+                              <option value="TRANSFERENCIA">Transferencia</option>
+                              <option value="MERCADOPAGO">Mercado Pago</option>
+                              <option value="TARJETA">Tarjeta</option>
+                              <option value="OTRO">Otro</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => registrarPago(pedido._id)}
+                              disabled={pedidoEnProceso === pedido._id}
+                              className="text-emerald-700 hover:text-emerald-900 font-medium border border-emerald-600 px-2 py-1 rounded hover:bg-emerald-50 transition"
+                            >
+                              Registrar pago y facturar
+                            </button>
+                          </span>
+                        )}
+                        {pedido.estado_pago === "APROBADO" && (
+                          <button
+                            type="button"
+                            onClick={() => descargarFactura(pedido._id)}
+                            disabled={pedidoEnProceso === pedido._id}
+                            className="text-slate-700 hover:text-slate-900 font-medium border border-slate-500 px-2 py-1 rounded hover:bg-slate-50 transition"
+                          >
+                            Factura PDF
                           </button>
                         )}
                         {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
@@ -470,5 +554,95 @@ function PanelEnvios() {
       {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
       <button disabled={cargando} className="rounded-lg bg-[#28499a] px-5 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar tarifa"}</button>
     </form>
+  </section>;
+}
+
+function PanelCompras() {
+  const [compras, setCompras] = useState([]);
+  const [proveedor, setProveedor] = useState("Impotools");
+  const [comprobante, setComprobante] = useState("");
+  const [lineas, setLineas] = useState("");
+  const [mensaje, setMensaje] = useState(null);
+  const [cargando, setCargando] = useState(false);
+
+  const cargar = useCallback(async () => {
+    try { setCompras(await solicitudAdmin("/compras/")); }
+    catch (error) { setMensaje({ tipo: "error", texto: error.message }); }
+  }, []);
+
+  useEffect(() => {
+    const id = window.setTimeout(cargar, 0);
+    return () => window.clearTimeout(id);
+  }, [cargar]);
+
+  const leerLineas = () => {
+    const items = [];
+    const errores = [];
+    lineas.split("\n").forEach((linea, indice) => {
+      const texto = linea.trim();
+      if (!texto) return;
+      const partes = texto.split(/[\s;,]+/);
+      const codigo = partes[0];
+      const cantidad = Number(partes[1]);
+      const costo = partes[2] !== undefined ? Number(String(partes[2]).replace("$", "")) : undefined;
+      if (!codigo || !Number.isInteger(cantidad) || cantidad <= 0 || (costo !== undefined && !(costo >= 0))) {
+        errores.push(indice + 1);
+        return;
+      }
+      items.push(costo === undefined ? { codigo, cantidad } : { codigo, cantidad, costo_unitario: costo });
+    });
+    return { items, errores };
+  };
+
+  const enviar = async (evento) => {
+    evento.preventDefault();
+    const { items, errores } = leerLineas();
+    if (errores.length) {
+      setMensaje({ tipo: "error", texto: `Revisá las líneas ${errores.join(", ")}: van como CÓDIGO CANTIDAD (y opcional COSTO).` });
+      return;
+    }
+    if (!items.length) {
+      setMensaje({ tipo: "error", texto: "Cargá al menos un producto." });
+      return;
+    }
+    setCargando(true);
+    setMensaje(null);
+    try {
+      const compra = await solicitudAdmin("/compras/", {
+        method: "POST",
+        body: JSON.stringify({ proveedor, comprobante, items }),
+      });
+      const unidades = compra.items.reduce((suma, item) => suma + item.cantidad, 0);
+      setMensaje({ tipo: "exito", texto: `Compra cargada: ${unidades} unidades sumadas al stock.` });
+      setLineas("");
+      setComprobante("");
+      await cargar();
+    } catch (error) {
+      setMensaje({ tipo: "error", texto: error.message });
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return <section className="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+    <form onSubmit={enviar} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-bold text-slate-900">Cargar compra a proveedor</h2>
+      <p className="text-sm text-slate-600">Cuando le comprás al proveedor, cargá acá lo que compraste y se suma al stock. Lo que vendiste a pedido se descuenta solo.</p>
+      <label className="block text-sm font-medium text-slate-700">Proveedor
+        <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+      </label>
+      <label className="block text-sm font-medium text-slate-700">N° de comprobante (opcional)
+        <input value={comprobante} onChange={(e) => setComprobante(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+      </label>
+      <label className="block text-sm font-medium text-slate-700">Productos, uno por línea: CÓDIGO CANTIDAD COSTO
+        <textarea value={lineas} onChange={(e) => setLineas(e.target.value)} rows={8} placeholder={"EMYH1350 10 6097.65\nEHGT979K 5"} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
+      </label>
+      {mensaje && <p role={mensaje.tipo === "error" ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${mensaje.tipo === "error" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}>{mensaje.texto}</p>}
+      <button type="submit" disabled={cargando} className="w-full rounded-lg bg-[#173274] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Cargando..." : "Sumar al stock"}</button>
+    </form>
+    <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <h2 className="border-b border-slate-100 px-5 py-4 text-lg font-bold text-slate-900">Últimas compras</h2>
+      {compras.length ? <ul className="divide-y divide-slate-100">{compras.map((compra) => <li key={compra._id} className="px-5 py-4 text-sm"><p className="font-semibold text-slate-900">{compra.proveedor || "Proveedor"}{compra.comprobante ? ` · ${compra.comprobante}` : ""}</p><p className="text-slate-600">{new Date(compra.fecha).toLocaleString("es-AR")} · {compra.items.reduce((suma, item) => suma + item.cantidad, 0)} unidades{compra.total ? ` · $${Number(compra.total).toLocaleString("es-AR")}` : ""}</p><p className="mt-1 text-xs text-slate-500">{compra.items.map((item) => `${item.cantidad} x ${item.codigo}`).join(" · ")}</p></li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no cargaste compras.</p>}
+    </div>
   </section>;
 }

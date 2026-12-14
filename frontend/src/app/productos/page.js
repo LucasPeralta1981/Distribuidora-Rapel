@@ -444,11 +444,9 @@ function CatalogoProductos() {
                       marginTop: "8px",
                     }}
                   >
-                    {producto.a_pedido
-                      ? "A pedido"
-                      : producto.stock > 0
-                        ? `Stock disponible: ${producto.stock}`
-                        : etiquetaStock(producto)}
+                    {producto.stock > 0
+                      ? `Stock disponible: ${producto.stock}`
+                      : etiquetaStock(producto)}
                   </p>
 
                   <Link

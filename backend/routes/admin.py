@@ -4,6 +4,17 @@ from fastapi import APIRouter, Depends, HTTPException
 from database.mongodb import db
 from services.security_service import verificar_admin
 from services.pedido_service import devolver_stock_pedido
+from services.factura_service import crear_factura
+from pydantic import BaseModel
+from datetime import datetime, timezone
+
+
+class RegistrarPago(BaseModel):
+    medio: str = "EFECTIVO"
+    nota: str = ""
+
+
+MEDIOS_PAGO_MANUAL = {"EFECTIVO", "TRANSFERENCIA", "MERCADOPAGO", "TARJETA", "OTRO"}
 
 router = APIRouter(
     prefix="/admin",
@@ -367,4 +378,44 @@ def cancelar_pedido(
     return {
         "ok": True,
         "estado": "CANCELADO"
+    }
+
+
+# ==========================================
+# REGISTRAR PAGO MANUAL (WhatsApp, efectivo, transferencia)
+# ==========================================
+
+@router.put("/pedido/{pedido_id}/registrar-pago")
+def registrar_pago_manual(pedido_id: str, datos: RegistrarPago):
+    medio = datos.medio.strip().upper()
+    if medio not in MEDIOS_PAGO_MANUAL:
+        raise HTTPException(status_code=400, detail="Medio de pago inválido")
+
+    try:
+        filtro = {"_id": ObjectId(pedido_id)}
+    except Exception:
+        raise HTTPException(status_code=400, detail="Pedido inválido")
+
+    pedido = db.pedidos.find_one(filtro)
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    if pedido.get("estado") == "CANCELADO":
+        raise HTTPException(status_code=409, detail="El pedido está cancelado")
+
+    if pedido.get("estado_pago") != "APROBADO":
+        db.pedidos.update_one(
+            filtro,
+            {"$set": {
+                "estado_pago": "APROBADO",
+                "medio_pago": medio,
+                "nota_pago": datos.nota.strip(),
+                "fecha_pago": datetime.now(timezone.utc),
+            }},
+        )
+
+    factura = crear_factura(pedido_id)
+    return {
+        "ok": True,
+        "mensaje": "Pago registrado",
+        "numero_factura": (factura or {}).get("numero"),
     }

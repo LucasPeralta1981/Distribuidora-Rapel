@@ -69,7 +69,13 @@ def descontar_stock(
         return False
 
     if es_a_pedido(db.productos.find_one({"codigo": codigo_producto}, {"a_pedido": 1})):
-        return True
+        # Venta a pedido: se descuenta aunque quede en negativo. El negativo
+        # son unidades vendidas que todavía hay que comprarle al proveedor.
+        resultado = db.productos.update_one(
+            {"codigo": codigo_producto},
+            {"$inc": {"stock": -cantidad}},
+        )
+        return resultado.matched_count > 0
 
     resultado = db.productos.update_one(
         {
@@ -148,9 +154,6 @@ def aumentar_stock(
 
     if cantidad <= 0:
         return False
-
-    if es_a_pedido(db.productos.find_one({"codigo": codigo_producto}, {"a_pedido": 1})):
-        return True
 
     resultado = db.productos.update_one(
         {

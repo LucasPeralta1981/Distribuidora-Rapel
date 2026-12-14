@@ -249,7 +249,9 @@ export default function ProductoDetalle() {
                 </div>
                 <p id="limite-stock" className="mt-2 text-sm text-gray-500">
                   {esAPedido(productoActual)
-                    ? "Producto a pedido: coordinamos la entrega por WhatsApp."
+                    ? (Number(productoActual.stock) > 0
+                      ? `Hay ${productoActual.stock} en stock; si pedís más, el resto va a pedido.`
+                      : "Producto a pedido: coordinamos la entrega por WhatsApp.")
                     : `Máximo disponible: ${productoActual.stock}`}
                 </p>
 

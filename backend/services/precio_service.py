@@ -37,6 +37,12 @@ def producto_para_usuario(producto, usuario=None):
     if usuario and usuario.get("rol") == "ADMIN":
         return resultado
 
+    try:
+        if float(resultado.get("stock", 0) or 0) < 0:
+            resultado["stock"] = 0
+    except (TypeError, ValueError):
+        resultado["stock"] = 0
+
     aplica_mayorista = (
         es_cliente_mayorista(usuario)
         and resultado.get("precio_mayorista") is not None

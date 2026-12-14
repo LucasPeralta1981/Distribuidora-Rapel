@@ -64,6 +64,9 @@ from routes.pedidos import (
 from routes.proveedores import (
     router as proveedores_router
 )
+from routes.compras import (
+    router as compras_router
+)
 
 from routes.envios import (
     router as envios_router
@@ -157,6 +160,10 @@ app.include_router(
 
 app.include_router(
     proveedores_router
+)
+
+app.include_router(
+    compras_router
 )
 
 app.include_router(

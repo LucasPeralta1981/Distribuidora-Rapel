@@ -14,9 +14,9 @@ export function maximoPedido(producto) {
 }
 
 export function etiquetaStock(producto, conCantidad = true) {
-  if (esAPedido(producto)) return "A pedido";
   if (Number(producto?.stock) > 0) {
     return conCantidad ? `${producto.stock} unidades disponibles` : "Disponible";
   }
+  if (esAPedido(producto)) return "A pedido";
   return "Sin stock";
 }
