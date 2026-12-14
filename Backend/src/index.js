@@ -13,15 +13,16 @@ app.use(cors());
 app.use(express.json());
 
 let dbError = null;
+let dbDetail = null;
 mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 })
   .then(() => { dbError = null; console.log(`✅ MongoDB Conectado exitosamente`); })
-  .catch(err => { dbError = err.message; console.error(`❌ Error conectando a MongoDB: ${err.message}`); });
+  .catch(err => { dbError = err.message; try { dbDetail = [...err.reason.servers.entries()].map(([h,d]) => h + ': ' + (d.error ? (d.error.message || String(d.error)) : d.type)); } catch(e) {} console.error(`❌ Error conectando a MongoDB: ${err.message}`); });
 
 app.use('/api/products', productRoutes);
 app.use('/api/clients', clientRoutes);
 
 app.get('/api/health', (req, res) => {
-  res.json({ db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, uriDefinida: !!process.env.MONGODB_URI });
+  res.json({ db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, detalle: dbDetail, uriDefinida: !!process.env.MONGODB_URI });
 });
 
 app.get('/', (req, res) => {
