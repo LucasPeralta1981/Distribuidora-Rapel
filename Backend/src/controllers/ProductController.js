@@ -14,38 +14,33 @@ exports.getAllProducts = async (req, res) => {
   }
 };
 
-// 2. Carga Masiva desde Excel
+// 2. Carga Masiva desde Excel (actualiza por SKU si ya existe)
+// Columnas: 1 SKU, 2 Nombre, 3 Categoría, 4 Costo, 5 Venta, 6 Stock, 7 Imagen (opcional), 8 URL proveedor (opcional)
 exports.uploadProducts = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No se subió archivo.' });
 
-    const workbook = new ExcelJS.BufferWorkbook();
+    const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(req.file.buffer);
-    const worksheet = workbook.worksheets;
+    const worksheet = workbook.worksheets[0];
 
-    const products = [];
+    const val = (row, i) => { const v = row.getCell(i).value; return (v && typeof v === 'object' && 'result' in v) ? v.result : v; };
+    const ops = [];
     worksheet.eachRow((row, rowNumber) => {
-      if (rowNumber === 1) return; // Saltar encabezados
-
-      // Asumiendo que el Excel tiene columnas en este orden:
-      // 1: SKU, 2: Nombre, 3: Categoría, 4: Costo, 5: Venta, 6: Stock
-      products.push({
-        sku: row.getCell(1).value,
-        name: row.getCell(2).value,
-        category: row.getCell(3).value,
-        priceCost: row.getCell(4).value,
-        priceSale: row.getCell(5).value,
-        stock: row.getCell(6).value,
-        isActive: true
-      });
+      if (rowNumber === 1) return;
+      const sku = val(row, 1); if (!sku) return;
+      const img = val(row, 7); const url = val(row, 8);
+      const doc = {
+        sku: String(sku), name: String(val(row, 2)), category: String(val(row, 3)),
+        priceCost: Number(val(row, 4)), priceSale: Number(val(row, 5)), stock: Number(val(row, 6)) || 0, isActive: true
+      };
+      if (img) doc.images = [String(img)];
+      if (url) doc.providerUrl = String(url);
+      ops.push({ updateOne: { filter: { sku: doc.sku }, update: { $set: doc }, upsert: true } });
     });
 
-    // Insertar en BD (ignorar duplicados si existen)
-    const result = await Product.insertMany(products, { ordered: false });
-    res.status(201).json({ 
-      message: `Éxito. ${result.length} productos cargados.`,
-      inserted: result.length 
-    });
+    const result = await Product.bulkWrite(ops, { ordered: false });
+    res.status(201).json({ message: `Éxito. ${ops.length} productos procesados.`, nuevos: result.upsertedCount, actualizados: result.modifiedCount });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
