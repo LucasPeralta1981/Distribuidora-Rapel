@@ -14,16 +14,38 @@ app.use(express.json());
 
 let dbError = null;
 let dbDetail = null;
-mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 })
-  .then(() => { dbError = null; console.log(`✅ MongoDB Conectado exitosamente`); })
-  .catch(err => { dbError = err.message; try { dbDetail = [...err.reason.servers.entries()].map(([h,d]) => h + ': ' + (d.error ? (d.error.message || String(d.error)) : d.type)); } catch(e) {} console.error(`❌ Error conectando a MongoDB: ${err.message}`); });
+let dbPromise = null;
+
+// En Vercel la funcion se congela entre pedidos: la conexion se espera dentro de cada pedido
+function connectDB() {
+  if (mongoose.connection.readyState === 1) return Promise.resolve();
+  if (!dbPromise) {
+    dbPromise = mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000, bufferCommands: false })
+      .then(() => { dbError = null; dbDetail = null; console.log(`✅ MongoDB Conectado exitosamente`); })
+      .catch(err => {
+        dbError = err.message;
+        try { dbDetail = [...err.reason.servers.entries()].map(([h, d]) => h + ': ' + (d.error ? (d.error.message || String(d.error)) : d.type)); } catch (e) {}
+        console.error(`❌ Error conectando a MongoDB: ${err.message}`);
+        dbPromise = null;
+        throw err;
+      });
+  }
+  return dbPromise;
+}
+
+app.use('/api', async (req, res, next) => {
+  if (req.path === '/health') return next();
+  try { await connectDB(); next(); }
+  catch (err) { res.status(503).json({ error: 'No se pudo conectar a la base de datos' }); }
+});
+
+app.get('/api/health', async (req, res) => {
+  try { await connectDB(); } catch (e) {}
+  res.json({ db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, detalle: dbDetail, uriDefinida: !!process.env.MONGODB_URI });
+});
 
 app.use('/api/products', productRoutes);
 app.use('/api/clients', clientRoutes);
-
-app.get('/api/health', (req, res) => {
-  res.json({ db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, detalle: dbDetail, uriDefinida: !!process.env.MONGODB_URI });
-});
 
 app.get('/', (req, res) => {
   res.send('🚀 API de Distribuidora Rapel está funcionando!');
