@@ -15,7 +15,7 @@ exports.getAllProducts = async (req, res) => {
 };
 
 // 2. Carga Masiva desde Excel (actualiza por SKU si ya existe)
-// Columnas: 1 SKU, 2 Nombre, 3 Categoría, 4 Costo, 5 Venta, 6 Stock, 7 Imagen (opcional), 8 URL proveedor (opcional)
+// Columnas: 1 SKU, 2 Nombre, 3 Categoría, 4 Costo, 5 Venta, 6 Stock, 7 Imagen (opcional), 8 URL proveedor (opcional), 9 IVA % (opcional), 10 Activo SI/NO (opcional)
 exports.uploadProducts = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No se subió archivo.' });
@@ -36,6 +36,8 @@ exports.uploadProducts = async (req, res) => {
       };
       if (img) doc.images = [String(img)];
       if (url) doc.providerUrl = String(url);
+      const iva = val(row, 9); if (iva !== null && iva !== undefined && iva !== '') doc.taxRate = Number(iva);
+      const act = val(row, 10); if (act) doc.isActive = String(act).toUpperCase() !== 'NO';
       ops.push({ updateOne: { filter: { sku: doc.sku }, update: { $set: doc }, upsert: true } });
     });
 
