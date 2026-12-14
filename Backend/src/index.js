@@ -23,6 +23,10 @@ app.get('/', (req, res) => {
   res.send('🚀 API de Distribuidora Rapel está funcionando!');
 });
 
-app.listen(PORT, () => {
-  console.log(`🌍 Servidor corriendo en http://localhost:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`🌍 Servidor corriendo en http://localhost:${PORT}`);
+  });
+}
+
+module.exports = app;

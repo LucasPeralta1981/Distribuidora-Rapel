@@ -3,7 +3,6 @@ const path = require('path');
 const Product = require(path.join(__dirname, '../models/Product.model'));
 
 const ExcelJS = require('exceljs');
-const puppeteer = require('puppeteer');
 
 // 1. Obtener todos los productos
 exports.getAllProducts = async (req, res) => {
@@ -55,6 +54,7 @@ exports.uploadProducts = async (req, res) => {
 // 3. Scraping desde impotools
 exports.scrapeImpotools = async (req, res) => {
   console.log('Iniciando scraping...');
+  const puppeteer = require('puppeteer');
   const browser = await puppeteer.launch({ headless: 'new' });
   const page = await browser.newPage();
   
