@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { filtrarProductos } from "../../lib/catalogo.mjs";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import ImagenProducto from "../../lib/ImagenProducto";
+import { disponible, etiquetaStock } from "../../lib/stock";
 
 export default function ProductosPage() {
   return (
@@ -437,15 +438,17 @@ function CatalogoProductos() {
                     style={{
                       fontSize: "13px",
                       color:
-                        producto.stock > 0
+                        disponible(producto)
                           ? "#027a48"
                           : "#b42318",
                       marginTop: "8px",
                     }}
                   >
-                    {producto.stock > 0
-                      ? `Stock disponible: ${producto.stock}`
-                      : "Sin stock"}
+                    {producto.a_pedido
+                      ? "A pedido"
+                      : producto.stock > 0
+                        ? `Stock disponible: ${producto.stock}`
+                        : etiquetaStock(producto)}
                   </p>
 
                   <Link
@@ -470,7 +473,7 @@ function CatalogoProductos() {
                   <button
                     type="button"
                     onClick={() => agregarAlCarrito(producto)}
-                    disabled={Number(producto.stock) <= 0 || agregandoCodigo === producto.codigo}
+                    disabled={!disponible(producto) || agregandoCodigo === producto.codigo}
                     style={{
                       display: "block",
                       width: "100%",
@@ -478,13 +481,13 @@ function CatalogoProductos() {
                       padding: "12px",
                       border: "1px solid #111827",
                       borderRadius: "8px",
-                      background: Number(producto.stock) > 0 ? "white" : "#f2f4f7",
-                      color: Number(producto.stock) > 0 ? "#111827" : "#667085",
+                      background: disponible(producto) ? "white" : "#f2f4f7",
+                      color: disponible(producto) ? "#111827" : "#667085",
                       fontWeight: 700,
-                      cursor: Number(producto.stock) > 0 ? "pointer" : "not-allowed",
+                      cursor: disponible(producto) ? "pointer" : "not-allowed",
                     }}
                   >
-                    {Number(producto.stock) <= 0
+                    {!disponible(producto)
                       ? "Sin stock"
                       : agregandoCodigo === producto.codigo
                         ? "Agregando..."

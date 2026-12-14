@@ -34,6 +34,9 @@ class Producto(BaseModel):
 
     activo: bool = True
 
+    # Venta a pedido: se puede vender sin límite de stock.
+    a_pedido: bool = False
+
     unidad_medida: str = "UN"
 
     peso: float = Field(default=0, ge=0)

@@ -356,7 +356,7 @@ def actualizar_cantidad(
         0
     )
 
-    if data.cantidad > stock:
+    if not producto.get("a_pedido") and data.cantidad > stock:
 
         raise HTTPException(
             status_code=400,

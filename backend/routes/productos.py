@@ -243,7 +243,11 @@ def actualizar_producto(
 
         {
             "$set":
-            producto.model_dump()
+            {
+                clave: valor
+                for clave, valor in producto.model_dump().items()
+                if clave != "a_pedido" or "a_pedido" in producto.model_fields_set
+            }
         }
     )
 

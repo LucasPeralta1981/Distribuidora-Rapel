@@ -3,6 +3,10 @@ from datetime import datetime
 from database.mongodb import db
 
 
+def es_a_pedido(producto):
+    return bool(producto and producto.get("a_pedido"))
+
+
 # ==================================
 # CONSULTAR STOCK
 # ==================================
@@ -46,7 +50,10 @@ def validar_stock(
 
         return False
 
-    return producto["stock"] >= cantidad
+    if es_a_pedido(producto):
+        return True
+
+    return producto.get("stock", 0) >= cantidad
 
 
 # ==================================
@@ -60,6 +67,9 @@ def descontar_stock(
 
     if cantidad <= 0:
         return False
+
+    if es_a_pedido(db.productos.find_one({"codigo": codigo_producto}, {"a_pedido": 1})):
+        return True
 
     resultado = db.productos.update_one(
         {
@@ -139,6 +149,9 @@ def aumentar_stock(
     if cantidad <= 0:
         return False
 
+    if es_a_pedido(db.productos.find_one({"codigo": codigo_producto}, {"a_pedido": 1})):
+        return True
+
     resultado = db.productos.update_one(
         {
             "codigo": codigo_producto
@@ -175,7 +188,10 @@ def verificar_stock_pedido(
 
             return False
 
-        if producto["stock"] < item["cantidad"]:
+        if es_a_pedido(producto):
+            continue
+
+        if producto.get("stock", 0) < item["cantidad"]:
 
             return False
 

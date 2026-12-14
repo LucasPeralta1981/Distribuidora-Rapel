@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../../lib/api";
 import ImagenProducto from "../../../lib/ImagenProducto";
 import { enlaceWhatsApp, mensajeProducto } from "../../../lib/whatsapp";
+import { disponible, etiquetaStock, maximoPedido, esAPedido } from "../../../lib/stock";
 
 
 export default function ProductoDetalle() {
@@ -65,9 +66,9 @@ export default function ProductoDetalle() {
     if (
       !Number.isInteger(cantidadNumerica) ||
       cantidadNumerica < 1 ||
-      cantidadNumerica > Number(producto.stock)
+      cantidadNumerica > maximoPedido(producto)
     ) {
-      setError(`Ingresá una cantidad entera entre 1 y ${producto.stock}.`);
+      setError(`Ingresá una cantidad entera entre 1 y ${maximoPedido(producto)}.`);
       return;
     }
 
@@ -121,7 +122,7 @@ export default function ProductoDetalle() {
   const cantidadNumero = Number(cantidad);
   const cantidadValida = Number.isInteger(cantidadNumero)
     && cantidadNumero >= 1
-    && cantidadNumero <= Number(productoActual?.stock || 0);
+    && cantidadNumero <= maximoPedido(productoActual);
 
   if (cargando || (producto && !productoActual)) {
     return (
@@ -193,10 +194,8 @@ export default function ProductoDetalle() {
               ${Number(productoActual.precio || 0).toLocaleString("es-AR")}
             </p>
 
-            <p className={`mt-3 inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-semibold ${Number(productoActual.stock) > 0 ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
-              {Number(productoActual.stock) > 0
-                ? `${productoActual.stock} unidades disponibles`
-                : "Sin stock"}
+            <p className={`mt-3 inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) ? "bg-sky-100 text-sky-800" : "bg-green-100 text-green-800") : "bg-red-100 text-red-800"}`}>
+              {etiquetaStock(productoActual)}
             </p>
 
             <div className="mt-8 border-t pt-6">
@@ -206,7 +205,7 @@ export default function ProductoDetalle() {
               </p>
             </div>
 
-            {Number(productoActual.stock) > 0 && (
+            {disponible(productoActual) && (
               <div className="mt-8">
                 <label htmlFor="cantidad" className="mb-2 block font-semibold">
                   Cantidad
@@ -226,14 +225,14 @@ export default function ProductoDetalle() {
                     type="number"
                     inputMode="numeric"
                     min="1"
-                    max={productoActual.stock}
+                    max={maximoPedido(productoActual)}
                     step="1"
                     value={cantidad}
                     onChange={(event) => setCantidad(event.target.value)}
                     onBlur={() => {
                       const valor = Number(cantidad);
                       if (!Number.isInteger(valor) || valor < 1) setCantidad("1");
-                      else if (valor > Number(productoActual.stock)) setCantidad(String(productoActual.stock));
+                      else if (valor > maximoPedido(productoActual)) setCantidad(String(maximoPedido(productoActual)));
                     }}
                     className="h-11 w-16 border-x border-gray-300 text-center outline-none"
                     aria-describedby="limite-stock"
@@ -241,15 +240,17 @@ export default function ProductoDetalle() {
                   <button
                     type="button"
                     aria-label="Aumentar cantidad"
-                    onClick={() => setCantidad(String(Math.min(Number(productoActual.stock), (Number(cantidad) || 0) + 1)))}
-                    disabled={cantidadNumero >= Number(productoActual.stock)}
+                    onClick={() => setCantidad(String(Math.min(maximoPedido(productoActual), (Number(cantidad) || 0) + 1)))}
+                    disabled={cantidadNumero >= maximoPedido(productoActual)}
                     className="h-11 w-11 rounded-r-lg text-lg font-semibold hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     +
                   </button>
                 </div>
                 <p id="limite-stock" className="mt-2 text-sm text-gray-500">
-                  Máximo disponible: {productoActual.stock}
+                  {esAPedido(productoActual)
+                    ? "Producto a pedido: coordinamos la entrega por WhatsApp."
+                    : `Máximo disponible: ${productoActual.stock}`}
                 </p>
 
                 <button
@@ -269,7 +270,7 @@ export default function ProductoDetalle() {
               rel="noopener noreferrer"
               className="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-[#25D366] px-6 py-3 font-semibold text-white no-underline hover:bg-[#1ebe5b] sm:w-auto"
             >
-              {Number(productoActual.stock) > 0 ? "Pedir por WhatsApp" : "Consultar por WhatsApp"}
+              {disponible(productoActual) ? "Pedir por WhatsApp" : "Consultar por WhatsApp"}
             </a>
 
             {mensaje && (

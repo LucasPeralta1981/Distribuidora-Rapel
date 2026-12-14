@@ -1,3 +1,5 @@
+import { disponible } from "./stock";
+
 // Pedidos por WhatsApp de RAPEL.
 // El número se puede cambiar con NEXT_PUBLIC_WHATSAPP_NUMBER (sólo dígitos, con 549).
 export const WHATSAPP_NUMBER =
@@ -12,7 +14,7 @@ export function enlaceWhatsApp(texto) {
 }
 
 export function mensajeProducto(producto, cantidad = 1) {
-  const sinStock = !(Number(producto?.stock) > 0);
+  const sinStock = !disponible(producto);
   const lineas = [
     sinStock
       ? "Hola RAPEL, quiero consultar por este producto:"

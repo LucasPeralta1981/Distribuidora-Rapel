@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { API_URL, authFetch, getCurrentUser } from "../lib/api";
 import ImagenProducto from "../lib/ImagenProducto";
+import { disponible } from "../lib/stock";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -306,7 +307,7 @@ export default function Home() {
                   code={producto.codigo}
                   price={`$${producto.precio?.toLocaleString() || "0"}`}
                   image={producto.imagen}
-                  stock={Number(producto.stock) || 0}
+                  stock={disponible(producto) ? 1 : 0}
                   loading={agregandoCodigo === producto.codigo}
                   onAgregar={handleAgregarAlCarrito}
                 />
