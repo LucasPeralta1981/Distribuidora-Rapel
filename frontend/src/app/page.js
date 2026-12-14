@@ -18,17 +18,15 @@ function obtenerSesion() {
 }
 
 // Funciones de API
-async function fetchProductosDestacados() {
-  try {
-    const usuario = getCurrentUser();
-    const headers = usuario?.token ? { Authorization: `Bearer ${usuario.token}` } : undefined;
-    const response = await fetch(`${API_URL}/productos/destacados`, { headers });
-    if (!response.ok) throw new Error("Error al cargar productos");
-    return await response.json();
-  } catch (error) {
-    console.error("Error fetching productos:", error);
-    return [];
-  }
+async function fetchProductosDestacados(signal) {
+  const usuario = getCurrentUser();
+  const headers = usuario?.token ? { Authorization: `Bearer ${usuario.token}` } : undefined;
+  const response = await fetch(`${API_URL}/productos/destacados`, { headers, signal });
+  if (!response.ok) throw new Error("Error al cargar productos");
+
+  const productos = await response.json();
+  if (!Array.isArray(productos)) throw new Error("Respuesta de catálogo inválida");
+  return productos;
 }
 
 async function agregarAlCarrito(email, codigo) {
@@ -56,6 +54,7 @@ export default function Home() {
   const router = useRouter();
   const [productos, setProductos] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorProductos, setErrorProductos] = useState(false);
   const [agregandoCodigo, setAgregandoCodigo] = useState("");
   const [mensajeCarrito, setMensajeCarrito] = useState(null);
   const sesion = useSyncExternalStore(
@@ -67,15 +66,29 @@ export default function Home() {
 
   useEffect(() => {
     let activa = true;
+    const controlador = new AbortController();
+    const timeoutId = window.setTimeout(() => controlador.abort(), 8000);
 
-    fetchProductosDestacados().then((data) => {
-      if (activa) setProductos(data);
-    }).finally(() => {
-      if (activa) setLoading(false);
-    });
+    fetchProductosDestacados(controlador.signal)
+      .then((data) => {
+        if (activa) setProductos(data);
+      })
+      .catch((error) => {
+        if (!activa) return;
+        if (error.name !== "AbortError") {
+          console.error("Error fetching productos:", error);
+        }
+        setErrorProductos(true);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (activa) setLoading(false);
+      });
 
     return () => {
       activa = false;
+      window.clearTimeout(timeoutId);
+      controlador.abort();
     };
   }, []);
 
@@ -278,6 +291,11 @@ export default function Home() {
           <div className="mt-8 grid gap-6 md:grid-cols-4">
             {loading ? (
               <p className="text-gray-500">Cargando productos...</p>
+            ) : errorProductos ? (
+              <div role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-slate-700 md:col-span-4">
+                <p className="font-semibold">El catálogo se está preparando.</p>
+                <p className="mt-1 text-sm">Los productos aparecerán cuando el servidor esté conectado.</p>
+              </div>
             ) : productos.length === 0 ? (
               <p className="text-gray-500">No hay productos destacados disponibles.</p>
             ) : (
