@@ -40,8 +40,9 @@ app.use('/api', async (req, res, next) => {
 });
 
 app.get('/api/health', async (req, res) => {
-  try { await connectDB(); } catch (e) {}
-  res.json({ db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, detalle: dbDetail, uriDefinida: !!process.env.MONGODB_URI });
+  let bases = null;
+  try { await connectDB(); const r = await mongoose.connection.db.admin().listDatabases(); bases = r.databases.map(d => ({ nombre: d.name, mb: Math.round(d.sizeOnDisk / 1048576) })); } catch (e) {}
+  res.json({ base: mongoose.connection.name, bases, db: ['desconectado','conectado','conectando','desconectando'][mongoose.connection.readyState], error: dbError, detalle: dbDetail, uriDefinida: !!process.env.MONGODB_URI });
 });
 
 app.use('/api/products', productRoutes);
