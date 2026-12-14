@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../../lib/api";
 import ImagenProducto from "../../../lib/ImagenProducto";
+import { enlaceWhatsApp, mensajeProducto } from "../../../lib/whatsapp";
 
 
 export default function ProductoDetalle() {
@@ -261,6 +262,15 @@ export default function ProductoDetalle() {
                 </button>
               </div>
             )}
+
+            <a
+              href={enlaceWhatsApp(mensajeProducto(productoActual, cantidadValida ? cantidadNumero : 1))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-[#25D366] px-6 py-3 font-semibold text-white no-underline hover:bg-[#1ebe5b] sm:w-auto"
+            >
+              {Number(productoActual.stock) > 0 ? "Pedir por WhatsApp" : "Consultar por WhatsApp"}
+            </a>
 
             {mensaje && (
               <div role="status" className="mt-6 rounded-lg bg-green-100 p-4 text-green-800">

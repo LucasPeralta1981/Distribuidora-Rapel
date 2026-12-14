@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
+import { enlaceWhatsApp, mensajeCarrito } from "../../lib/whatsapp";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -564,6 +565,17 @@ export default function CarritoPage() {
                 >
                   Continuar compra
                 </button>
+
+                {items.length > 0 && (
+                  <a
+                    href={enlaceWhatsApp(mensajeCarrito(items, carrito?.total || 0))}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 block w-full rounded-lg bg-[#25D366] px-6 py-3 text-center font-semibold text-white no-underline hover:bg-[#1ebe5b]"
+                  >
+                    Enviar pedido por WhatsApp
+                  </a>
+                )}
 
                 <p className="mt-3 text-center text-sm text-gray-500">
                   Revisá tu pedido y elegí el medio de pago en el siguiente paso.
