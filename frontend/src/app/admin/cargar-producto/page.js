@@ -27,7 +27,8 @@ function CargarProductoContenido() {
     stock: "",
     categoria: "Herramientas",
     proveedor: proveedorInicial,
-    descripcion: ""
+    descripcion: "",
+    venta_habilitada: true
   }));
   const [mensaje, setMensaje] = useState("");
   const [loading, setLoading] = useState(false);
@@ -87,7 +88,8 @@ function CargarProductoContenido() {
       stock,
       categoria: producto.categoria,
       proveedor: producto.proveedor.trim(),
-      descripcion: producto.descripcion || ""
+      descripcion: producto.descripcion || "",
+      venta_habilitada: producto.venta_habilitada !== false
     };
 
     try {
@@ -255,6 +257,16 @@ function CargarProductoContenido() {
               />
             </div>
           </div>
+
+          <label className="flex items-start gap-3 rounded-lg border border-gray-200 p-3 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={producto.venta_habilitada !== false}
+              onChange={(e) => setProducto(prev => ({ ...prev, venta_habilitada: e.target.checked }))}
+              className="mt-1"
+            />
+            <span><strong>Venta habilitada.</strong> Si lo destildás, el producto queda sólo para consulta: el público ve fotos y datos, sin precio ni carrito, con el botón de WhatsApp.</span>
+          </label>
 
           <div>
             <label htmlFor="producto-categoria" className="block text-sm font-medium text-gray-700 mb-1">

@@ -34,6 +34,9 @@ ALIAS_COLUMNAS = {
     "proveedor_nombre": "proveedor",
     "venta_a_pedido": "a_pedido",
     "sin_limite_de_stock": "a_pedido",
+    "venta": "venta_habilitada",
+    "habilitado_venta": "venta_habilitada",
+    "disponible_para_venta": "venta_habilitada",
 }
 
 
@@ -220,6 +223,7 @@ def previsualizar_productos_excel(contenido, nombre_archivo):
                 destacado=_booleano(valores.get("destacado"), "destacado"),
                 activo=_booleano(valores.get("activo"), "activo", predeterminado=True),
                 a_pedido=_booleano(valores.get("a_pedido"), "a pedido", predeterminado=False),
+                venta_habilitada=_booleano(valores.get("venta_habilitada"), "venta habilitada", predeterminado=True),
                 unidad_medida=_texto(valores.get("unidad_medida"), "UN").upper(),
                 peso=_numero(valores.get("peso"), "peso") if not _vacio(valores.get("peso")) else 0,
                 iva=_numero(valores.get("iva"), "IVA") if not _vacio(valores.get("iva")) else 21,

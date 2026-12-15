@@ -305,7 +305,7 @@ export default function Home() {
                   key={producto.codigo}
                   name={producto.nombre}
                   code={producto.codigo}
-                  price={`$${producto.precio?.toLocaleString() || "0"}`}
+                  price={producto.precio == null ? "Consultar precio" : `$${producto.precio.toLocaleString()}`}
                   image={producto.imagen}
                   stock={disponible(producto) ? 1 : 0}
                   loading={agregandoCodigo === producto.codigo}
@@ -376,7 +376,7 @@ function Product({ name, code, price, image, stock, loading, onAgregar }) {
           disabled={stock <= 0 || loading}
           className="mt-2 w-full rounded-lg bg-[#28499a] py-3 text-sm font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400"
         >
-          {stock <= 0 ? "Sin stock" : loading ? "Agregando..." : "Agregar al carrito"}
+          {stock <= 0 ? (price === "Consultar precio" ? "Sólo consulta" : "Sin stock") : loading ? "Agregando..." : "Agregar al carrito"}
         </button>
       </div>
     </div>

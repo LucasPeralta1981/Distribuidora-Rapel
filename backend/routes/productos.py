@@ -246,7 +246,7 @@ def actualizar_producto(
             {
                 clave: valor
                 for clave, valor in producto.model_dump().items()
-                if clave != "a_pedido" or "a_pedido" in producto.model_fields_set
+                if clave not in ("a_pedido", "venta_habilitada") or clave in producto.model_fields_set
             }
         }
     )

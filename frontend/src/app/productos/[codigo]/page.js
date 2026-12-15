@@ -191,7 +191,9 @@ export default function ProductoDetalle() {
               <p className="mt-6 text-sm font-semibold text-[#28499a]">Precio mayorista</p>
             )}
             <p className="mt-8 text-3xl font-bold text-gray-900">
-              ${Number(productoActual.precio || 0).toLocaleString("es-AR")}
+              {productoActual.precio == null
+                ? "Consultar precio"
+                : "$" + Number(productoActual.precio).toLocaleString("es-AR")}
             </p>
 
             <p className={`mt-3 inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) ? "bg-sky-100 text-sky-800" : "bg-green-100 text-green-800") : "bg-red-100 text-red-800"}`}>

@@ -37,6 +37,9 @@ class Producto(BaseModel):
     # Venta a pedido: se puede vender sin límite de stock.
     a_pedido: bool = False
 
+    # Si es False el producto es sólo de consulta: sin precio público ni carrito.
+    venta_habilitada: bool = True
+
     unidad_medida: str = "UN"
 
     peso: float = Field(default=0, ge=0)

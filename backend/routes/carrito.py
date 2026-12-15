@@ -113,6 +113,12 @@ def agregar_producto(
             detail="Producto no encontrado"
         )
 
+    if producto.get("venta_habilitada") is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Este producto es sólo de consulta. Escribinos por WhatsApp."
+        )
+
     if not validar_stock(
         data.codigo_producto,
         data.cantidad
@@ -345,6 +351,12 @@ def actualizar_cantidad(
         raise HTTPException(
             status_code=404,
             detail="Producto no encontrado"
+        )
+
+    if producto.get("venta_habilitada") is False:
+        raise HTTPException(
+            status_code=409,
+            detail="Este producto es sólo de consulta. Escribinos por WhatsApp."
         )
 
     # --------------------------------------

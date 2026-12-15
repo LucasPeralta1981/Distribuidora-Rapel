@@ -428,10 +428,9 @@ function CatalogoProductos() {
                       marginTop: "18px",
                     }}
                   >
-                    $
-                    {Number(
-                      producto.precio || 0
-                    ).toLocaleString("es-AR")}
+                    {producto.precio == null
+                      ? "Consultar precio"
+                      : "$" + Number(producto.precio).toLocaleString("es-AR")}
                   </p>
 
                   <p
@@ -486,7 +485,7 @@ function CatalogoProductos() {
                     }}
                   >
                     {!disponible(producto)
-                      ? "Sin stock"
+                      ? (producto.precio == null ? "Sólo consulta" : "Sin stock")
                       : agregandoCodigo === producto.codigo
                         ? "Agregando..."
                         : "Agregar al carrito"}

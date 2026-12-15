@@ -37,11 +37,20 @@ def producto_para_usuario(producto, usuario=None):
     if usuario and usuario.get("rol") == "ADMIN":
         return resultado
 
+    if resultado.get("venta_habilitada") is False:
+        for campo in ("precio", "precio_lista", "precio_oferta", "precio_mayorista",
+                      "precio_costo", "precios_por_cantidad", "precio_final"):
+            resultado.pop(campo, None)
+        resultado["solo_consulta"] = True
+
     try:
         if float(resultado.get("stock", 0) or 0) < 0:
             resultado["stock"] = 0
     except (TypeError, ValueError):
         resultado["stock"] = 0
+
+    if resultado.get("solo_consulta"):
+        return resultado
 
     aplica_mayorista = (
         es_cliente_mayorista(usuario)

@@ -1,4 +1,4 @@
-import { disponible } from "./stock";
+import { disponible, esSoloConsulta } from "./stock";
 
 // Pedidos por WhatsApp de RAPEL.
 // El número se puede cambiar con NEXT_PUBLIC_WHATSAPP_NUMBER (sólo dígitos, con 549).
@@ -21,8 +21,8 @@ export function mensajeProducto(producto, cantidad = 1) {
       : "Hola RAPEL, quiero pedir este producto:",
     `• ${producto?.nombre} (código ${producto?.codigo})`,
     `Cantidad: ${cantidad}`,
-    `Precio publicado: ${pesos(producto?.precio)} c/u`,
   ];
+  if (!esSoloConsulta(producto)) lineas.push(`Precio publicado: ${pesos(producto?.precio)} c/u`);
   return lineas.join("\n");
 }
 
