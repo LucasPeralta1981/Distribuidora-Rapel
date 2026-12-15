@@ -1,0 +1,9 @@
+# Netlify: configurar el sitio con "Base directory" = frontend.
+# NEXT_PUBLIC_API_URL se carga en Site configuration > Environment variables.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "20"
+  NEXT_TELEMETRY_DISABLED = "1"
