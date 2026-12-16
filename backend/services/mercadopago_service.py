@@ -28,9 +28,17 @@ BACKEND_PUBLIC_URL = os.getenv(
 
 WEBHOOK_SECRET = os.getenv("MERCADOPAGO_WEBHOOK_SECRET", "")
 
-sdk = mercadopago.SDK(
-    ACCESS_TOKEN
-)
+_sdk = None
+
+
+def _get_sdk():
+    """Crea el SDK recién cuando se usa, para que la app arranque sin Mercado Pago configurado."""
+    global _sdk
+    if _sdk is None:
+        if not ACCESS_TOKEN:
+            raise RuntimeError("MERCADOPAGO_ACCESS_TOKEN no está configurado.")
+        _sdk = mercadopago.SDK(ACCESS_TOKEN)
+    return _sdk
 
 
 def crear_preferencia(
@@ -94,7 +102,7 @@ def crear_preferencia(
 
     }
 
-    respuesta = sdk.preference().create(
+    respuesta = _get_sdk().preference().create(
         preference_data
     )
 
@@ -113,7 +121,7 @@ def obtener_pago(
     payment_id
 ):
 
-    respuesta = sdk.payment().get(
+    respuesta = _get_sdk().payment().get(
         payment_id
     )
 

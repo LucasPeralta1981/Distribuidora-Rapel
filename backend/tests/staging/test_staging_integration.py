@@ -206,7 +206,7 @@ class StagingIntegrationTests(unittest.TestCase):
         self.assertTrue(preference["preference_id"])
         self.assertTrue(preference["checkout_url"].startswith("https://"))
 
-        preference_result = mercadopago_service.sdk.preference().get(
+        preference_result = mercadopago_service._get_sdk().preference().get(
             preference["preference_id"]
         )
         preference_data = preference_result.get("response", {})
