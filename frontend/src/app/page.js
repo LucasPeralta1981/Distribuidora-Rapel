@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { API_URL, authFetch, getCurrentUser } from "../lib/api";
 import ImagenProducto from "../lib/ImagenProducto";
+import OfertasCarrusel from "../lib/OfertasCarrusel";
 import { disponible } from "../lib/stock";
 
 function suscribirCambiosDeSesion(callback) {
@@ -182,6 +183,11 @@ export default function Home() {
                     Panel Admin
                   </Link>
                 )}
+                {user.role === "ADMIN" && (
+                  <Link href="/admin/ofertas" className="text-sm text-yellow-400 hover:text-yellow-300 font-semibold">
+                    Ofertas
+                  </Link>
+                )}
 
                 <button
                   onClick={handleLogout}
@@ -202,6 +208,9 @@ export default function Home() {
         </div>
       </header>
 
+      {/* OFERTAS DEL DÍA (se oculta sola si no hay ofertas o el backend no responde) */}
+      <OfertasCarrusel />
+
       {mensajeCarrito && (
         <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6">
           <div
@@ -219,25 +228,34 @@ export default function Home() {
       )}
 
       {/* HERO */}
-      <section className="bg-[#e3ebf4]">
-        <div className="mx-auto max-w-7xl px-6 py-20">
+      <section className="relative isolate overflow-hidden bg-[#0b1a3d]">
+        <Image
+          src="/almacen_emtop.webp"
+          alt=""
+          fill
+          priority
+          sizes="100vw"
+          className="-z-20 object-cover object-center"
+        />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#07101d]/90 via-[#0f2257]/80 to-[#28499a]/55" />
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-16 sm:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <div className="max-w-3xl">
-            <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-[#28499a]">
+            <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-[#8ad8ed]">
               RAPEL • Tandil
             </p>
-            <h2 className="text-4xl font-bold leading-tight text-gray-900 sm:text-5xl">
+            <h2 className="text-4xl font-bold leading-tight text-white drop-shadow sm:text-5xl">
               Herramientas, lubricantes,
               <br />
               neumáticos y repuestos
             </h2>
-            <p className="mt-6 text-lg text-gray-600">
+            <p className="mt-6 text-lg text-slate-100">
               Todo lo que necesitás para tu vehículo, taller o empresa.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:gap-4">
-              <Link href="/productos" className="rounded-lg bg-[#28499a] px-6 py-3 font-semibold text-white transition hover:bg-[#1b3474]">
+              <Link href="/productos" className="rounded-lg bg-[#28499a] px-6 py-3 text-center font-semibold text-white ring-1 ring-white/30 transition hover:bg-[#1b3474]">
                 Ver productos
               </Link>
-              <Link href="/pedidos" className="rounded-lg border border-gray-300 bg-white px-6 py-3 font-semibold text-gray-900 hover:bg-gray-100">
+              <Link href="/pedidos" className="rounded-lg border border-white/70 bg-white px-6 py-3 text-center font-semibold text-gray-900 hover:bg-gray-100">
                 Mis pedidos
               </Link>
             </div>
@@ -251,7 +269,7 @@ export default function Home() {
                 name="buscar"
                 type="search"
                 placeholder="¿Qué repuesto estás buscando?"
-                className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-gray-900"
+                className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900"
               />
               <button
                 type="submit"
@@ -260,6 +278,17 @@ export default function Home() {
                 Buscar
               </button>
             </form>
+          </div>
+
+          {/* BANNER INSTITUCIONAL (completo, sin recortar) */}
+          <div className="relative aspect-[1377/768] w-full overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/20">
+            <Image
+              src="/portada-rapel.webp"
+              alt="R.A.P.E.L, soluciones para su actividad: repuestos, herramientas, neumáticos Dunlop y Chaoyang, y aceites"
+              fill
+              sizes="(max-width: 1024px) 100vw, 640px"
+              className="object-contain"
+            />
           </div>
         </div>
       </section>

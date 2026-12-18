@@ -48,6 +48,7 @@ import routes.facturas as factura_routes
 import routes.pedidos as pedido_routes
 import routes.productos as producto_routes
 import routes.webhook as webhook_routes
+import routes.ofertas as ofertas_routes
 import services.cupon_service as cupon_service
 import services.cloudinary_service as cloudinary_service
 import services.excel_service as excel_service
@@ -72,7 +73,7 @@ def fake_db(**collections):
     names = {
         "clientes", "pedidos", "pagos", "facturas", "contadores",
         "productos", "carritos", "alertas", "cupones", "categorias",
-        "configuracion", "proveedores", "envios",
+        "configuracion", "proveedores", "envios", "ofertas",
     }
     result = {name: Mock(name=f"{name}_collection") for name in names}
     result.update(collections)
@@ -157,6 +158,8 @@ class ApiWiringTests(unittest.TestCase):
         self.assertIn("/clientes/", paths)
         self.assertIn("/proveedores/", paths)
         self.assertIn("/envios/tarifa", paths)
+        self.assertIn("/ofertas/", paths)
+        self.assertIn("/ofertas/{oferta_id}/imagen", paths)
 
     def test_backend_sources_compile_and_service_modules_import(self):
         excluded = {"venv", "__pycache__", ".git"}
@@ -897,6 +900,192 @@ class PaymentAndInvoiceTests(unittest.TestCase):
         )
         self.assertTrue(pdf.startswith(b"%PDF"))
         self.assertGreater(len(pdf), 500)
+
+
+def _imagen_de_prueba(formato="PNG", tamano=(2000, 3000), modo="RGB"):
+    import io
+    from PIL import Image
+    buffer = io.BytesIO()
+    Image.new(modo, tamano, (40, 73, 154) if modo == "RGB" else (40, 73, 154, 128)).save(buffer, format=formato)
+    return buffer.getvalue()
+
+
+def _upload(contenido, content_type="image/png", nombre="placa.png"):
+    import io
+    from starlette.datastructures import Headers, UploadFile
+    return UploadFile(
+        file=io.BytesIO(contenido),
+        filename=nombre,
+        headers=Headers({"content-type": content_type}),
+    )
+
+
+class OfertasTests(unittest.TestCase):
+    ADMIN = {"rol": "ADMIN", "email": "admin@example.com"}
+
+    def test_public_list_filters_active_and_current_without_image_bytes(self):
+        database = fake_db()
+        cursor = Mock()
+        oferta_id = ObjectId()
+        cursor.sort.return_value = [{
+            "_id": oferta_id, "titulo": "Llaves", "enlace": "/productos/A1",
+            "orden": 0, "ancho": 1080, "alto": 1920, "version": "abc",
+        }]
+        database.ofertas.find.return_value = cursor
+        with patch.object(ofertas_routes, "db", database), \
+                patch.object(ofertas_routes, "hoy_argentina", return_value="2026-12-18"):
+            resultado = ofertas_routes.listar_ofertas_publicas()
+        filtro, proyeccion = database.ofertas.find.call_args.args
+        self.assertEqual(filtro["activa"], True)
+        self.assertIn({"desde": {"$lte": "2026-12-18"}}, filtro["$and"][0]["$or"])
+        self.assertIn({"hasta": {"$gte": "2026-12-18"}}, filtro["$and"][1]["$or"])
+        self.assertEqual(proyeccion, {"imagen": 0})
+        self.assertEqual(resultado[0]["id"], str(oferta_id))
+        self.assertEqual(resultado[0]["imagen_url"], f"/ofertas/{oferta_id}/imagen?v=abc")
+        self.assertNotIn("imagen", resultado[0])
+        self.assertNotIn("activa", resultado[0])
+
+    def test_public_list_through_asgi_does_not_require_token(self):
+        database = fake_db()
+        cursor = Mock()
+        cursor.sort.return_value = []
+        database.ofertas.find.return_value = cursor
+        with patch.object(ofertas_routes, "db", database):
+            status, body = run_app_request(make_request("GET", "/ofertas/"))
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), [])
+
+    def test_admin_routes_reject_customers(self):
+        database = fake_db()
+        database.clientes.find_one.return_value = {
+            "email": "buyer@example.com", "rol": "CLIENTE", "activo": True,
+        }
+        token = jwt_service.create_token("buyer@example.com")
+        with patch.object(security_service, "db", database):
+            status, _ = run_app_request(make_request(
+                "GET", "/ofertas/admin", headers={"authorization": f"Bearer {token}"}
+            ))
+            status_delete, _ = run_app_request(make_request(
+                "DELETE", f"/ofertas/{ObjectId()}", headers={"authorization": f"Bearer {token}"}
+            ))
+        self.assertEqual(status, 403)
+        self.assertEqual(status_delete, 403)
+        status_sin_token, _ = run_app_request(make_request("GET", "/ofertas/admin"))
+        self.assertEqual(status_sin_token, 401)
+
+    def test_create_converts_to_webp_resizes_and_stores_bytes(self):
+        from PIL import Image
+        import io
+        database = fake_db()
+        database.ofertas.find_one.return_value = {"orden": 4}
+        database.ofertas.insert_one.return_value = SimpleNamespace(inserted_id=ObjectId())
+        archivo = _upload(_imagen_de_prueba())
+        with patch.object(ofertas_routes, "db", database):
+            resultado = asyncio.run(ofertas_routes.crear_oferta(
+                archivo=archivo, titulo="  Juego de llaves  ", enlace="/productos/EMYH1350",
+                desde="2026-12-18", hasta="2026-12-31", activa=True, orden=None, _=self.ADMIN,
+            ))
+        documento = database.ofertas.insert_one.call_args.args[0]
+        self.assertEqual(documento["content_type"], "image/webp")
+        self.assertEqual(documento["titulo"], "Juego de llaves")
+        self.assertEqual(documento["orden"], 5)
+        self.assertEqual((documento["ancho"], documento["alto"]), (1600, 2400))
+        with Image.open(io.BytesIO(bytes(documento["imagen"]))) as guardada:
+            self.assertEqual(guardada.format, "WEBP")
+            self.assertEqual(guardada.size, (1600, 2400))
+        self.assertTrue(resultado["ok"])
+        self.assertNotIn("imagen", resultado["oferta"])
+
+    def test_create_keeps_small_images_and_transparency(self):
+        database = fake_db()
+        database.ofertas.find_one.return_value = None
+        database.ofertas.insert_one.return_value = SimpleNamespace(inserted_id=ObjectId())
+        archivo = _upload(_imagen_de_prueba(tamano=(800, 800), modo="RGBA"))
+        with patch.object(ofertas_routes, "db", database):
+            asyncio.run(ofertas_routes.crear_oferta(
+                archivo=archivo, titulo=None, enlace=None, desde=None, hasta=None,
+                activa=True, orden=None, _=self.ADMIN,
+            ))
+        documento = database.ofertas.insert_one.call_args.args[0]
+        self.assertEqual((documento["ancho"], documento["alto"]), (800, 800))
+        self.assertEqual(documento["orden"], 0)
+        self.assertIsNone(documento["desde"])
+
+    def test_create_rejects_bad_type_fake_image_oversize_and_external_link(self):
+        database = fake_db()
+        casos = [
+            (_upload(b"GIF89a", "image/gif", "a.gif"), {}, 400),
+            (_upload(b"esto no es una imagen", "image/png"), {}, 400),
+            (_upload(_imagen_de_prueba("GIF"), "image/png"), {}, 400),
+            (_upload(b"0" * (4 * 1024 * 1024 + 1), "image/jpeg"), {}, 413),
+            (_upload(_imagen_de_prueba(tamano=(10, 10))), {"enlace": "https://malo.example"}, 400),
+            (_upload(_imagen_de_prueba(tamano=(10, 10))), {"enlace": "//malo.example"}, 400),
+            (_upload(_imagen_de_prueba(tamano=(10, 10))), {"desde": "2026-12-31", "hasta": "2026-12-01"}, 400),
+        ]
+        for archivo, extra, codigo in casos:
+            argumentos = dict(titulo=None, enlace=None, desde=None, hasta=None, activa=True, orden=None)
+            argumentos.update(extra)
+            with self.subTest(extra=extra, codigo=codigo), patch.object(ofertas_routes, "db", database):
+                with self.assertRaises(HTTPException) as error:
+                    asyncio.run(ofertas_routes.crear_oferta(archivo=archivo, _=self.ADMIN, **argumentos))
+                self.assertEqual(error.exception.status_code, codigo)
+        database.ofertas.insert_one.assert_not_called()
+
+    def test_image_endpoint_serves_bytes_with_cache_headers(self):
+        from bson import Binary
+        database = fake_db()
+        database.ofertas.find_one.return_value = {
+            "imagen": Binary(b"RIFFwebp"), "content_type": "image/webp", "version": "v1",
+        }
+        with patch.object(ofertas_routes, "db", database):
+            respuesta = ofertas_routes.obtener_imagen_oferta(str(ObjectId()))
+        self.assertEqual(respuesta.body, b"RIFFwebp")
+        self.assertEqual(respuesta.media_type, "image/webp")
+        self.assertIn("max-age", respuesta.headers["cache-control"])
+        database.ofertas.find_one.return_value = None
+        with patch.object(ofertas_routes, "db", database):
+            with self.assertRaises(HTTPException) as error:
+                ofertas_routes.obtener_imagen_oferta(str(ObjectId()))
+        self.assertEqual(error.exception.status_code, 404)
+        with self.assertRaises(HTTPException) as error:
+            ofertas_routes.obtener_imagen_oferta("no-es-un-id")
+        self.assertEqual(error.exception.status_code, 404)
+
+    def test_patch_updates_only_sent_fields_and_can_clear_dates(self):
+        database = fake_db()
+        oferta_id = ObjectId()
+        database.ofertas.find_one.return_value = {
+            "_id": oferta_id, "activa": True, "orden": 1, "desde": "2026-12-01", "hasta": "2026-12-31",
+        }
+        datos = ofertas_routes.ActualizarOferta(activa=False, hasta=None)
+        with patch.object(ofertas_routes, "db", database):
+            resultado = ofertas_routes.actualizar_oferta(str(oferta_id), datos, self.ADMIN)
+        self.assertEqual(
+            database.ofertas.update_one.call_args.args[1],
+            {"$set": {"activa": False, "hasta": None}},
+        )
+        self.assertFalse(resultado["oferta"]["activa"])
+        database.ofertas.find_one.return_value = {
+            "_id": oferta_id, "activa": True, "orden": 1, "desde": "2026-12-01", "hasta": "2026-12-31",
+        }
+        with patch.object(ofertas_routes, "db", database):
+            with self.assertRaises(HTTPException) as error:
+                ofertas_routes.actualizar_oferta(
+                    str(oferta_id), ofertas_routes.ActualizarOferta(desde="2027-01-10"), self.ADMIN
+                )
+        self.assertEqual(error.exception.status_code, 400)
+
+    def test_reorder_and_delete(self):
+        database = fake_db()
+        ids = [str(ObjectId()), str(ObjectId())]
+        with patch.object(ofertas_routes, "db", database):
+            ofertas_routes.reordenar_ofertas(ofertas_routes.ReordenarOfertas(ids=ids), self.ADMIN)
+        self.assertEqual(database.ofertas.update_one.call_args_list[1].args[1], {"$set": {"orden": 1}})
+        database.ofertas.delete_one.return_value = SimpleNamespace(deleted_count=0)
+        with patch.object(ofertas_routes, "db", database):
+            with self.assertRaises(HTTPException) as error:
+                ofertas_routes.eliminar_oferta(ids[0], self.ADMIN)
+        self.assertEqual(error.exception.status_code, 404)
 
 
 if __name__ == "__main__":

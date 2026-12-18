@@ -325,6 +325,9 @@ export default function AdminDashboard() {
           <button onClick={() => router.push("/admin/pedidos")} className="ml-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
             Ver Pedidos
           </button>
+          <button onClick={() => router.push("/admin/ofertas")} className="ml-4 bg-[#168fb7] text-white px-4 py-2 rounded hover:bg-[#117697]">
+            Ofertas del inicio
+          </button>
         </div>
       </div>
     </div>

@@ -11,3 +11,4 @@ mercadopago
 reportlab
 pandas
 openpyxl
+pillow
