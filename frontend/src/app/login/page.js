@@ -138,7 +138,7 @@ export default function LoginPage() {
 
   if (requiereCambio) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-10">
+      <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
         <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
           <h1 className="text-2xl font-bold text-[#173274]">Elegí una nueva contraseña</h1>
           <p className="mt-2 text-sm text-slate-600">Esta cuenta se creó con una clave temporal. Antes de continuar, reemplazala por una contraseña propia de al menos 12 caracteres.</p>
@@ -154,7 +154,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
+    <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
       <section aria-labelledby="titulo-login" className="w-full max-w-md rounded-lg bg-white p-6 shadow-md sm:p-8">
         <Link href="/" className="mb-6 inline-block text-sm font-semibold text-gray-600 hover:text-black">
           ← Volver a RAPEL

@@ -112,7 +112,7 @@ function CatalogoProductos() {
       style={{
         minHeight: "100vh",
         padding: "clamp(24px, 5vw, 50px) clamp(16px, 5vw, 60px)",
-        background: "#f7f7f7",
+        background: "#eef3f8",
       }}
     >
       <div
@@ -450,19 +450,7 @@ function CatalogoProductos() {
 
                   <Link
                     href={`/productos/${encodeURIComponent(producto.codigo)}`}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      boxSizing: "border-box",
-                      marginTop: "18px",
-                      padding: "12px",
-                      borderRadius: "8px",
-                      background: "#000",
-                      color: "#fff",
-                      fontWeight: "700",
-                      textAlign: "center",
-                      textDecoration: "none",
-                    }}
+                    className="mt-[18px] block w-full rounded-lg border-2 border-[#28499a] bg-white p-3 text-center font-bold text-[#28499a] no-underline transition hover:bg-[#e8eefb]"
                   >
                     Ver producto
                   </Link>
@@ -471,18 +459,7 @@ function CatalogoProductos() {
                     type="button"
                     onClick={() => agregarAlCarrito(producto)}
                     disabled={!disponible(producto) || agregandoCodigo === producto.codigo}
-                    style={{
-                      display: "block",
-                      width: "100%",
-                      marginTop: "10px",
-                      padding: "12px",
-                      border: "1px solid #111827",
-                      borderRadius: "8px",
-                      background: disponible(producto) ? "white" : "#f2f4f7",
-                      color: disponible(producto) ? "#111827" : "#667085",
-                      fontWeight: 700,
-                      cursor: disponible(producto) ? "pointer" : "not-allowed",
-                    }}
+                    className="mt-2.5 block w-full cursor-pointer rounded-lg bg-[#28499a] p-3 font-bold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-white"
                   >
                     {!disponible(producto)
                       ? (producto.precio == null ? "Sólo consulta" : "Sin stock")

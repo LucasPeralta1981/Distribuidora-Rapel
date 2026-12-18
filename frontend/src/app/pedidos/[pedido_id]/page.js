@@ -259,7 +259,7 @@ export default function PedidoDetallePage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-5xl">
           <p className="text-gray-600">
             Cargando pedido...
@@ -275,7 +275,7 @@ export default function PedidoDetallePage() {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-5xl">
           <Link
             href="/pedidos"
@@ -305,7 +305,7 @@ export default function PedidoDetallePage() {
 
   if (!pedido) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-5xl">
           <p className="text-gray-600">
             No se encontró el pedido.
@@ -327,7 +327,7 @@ export default function PedidoDetallePage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="min-h-screen bg-[#eef3f8] p-8">
       <div className="mx-auto max-w-5xl">
 
         {/* =====================================

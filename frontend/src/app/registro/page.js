@@ -60,7 +60,7 @@ export default function RegistroPage() {
 
   if (registrado) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
+      <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
         <section aria-labelledby="titulo-registro-exitoso" className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-md sm:p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-800" aria-hidden="true">
             ✓
@@ -83,7 +83,7 @@ export default function RegistroPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-8">
+    <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-8">
       <section aria-labelledby="titulo-registro" className="w-full max-w-md rounded-lg bg-white p-6 shadow-md sm:p-8">
         <Link href="/" className="mb-6 inline-block text-sm font-semibold text-gray-600 hover:text-black">
           ← Volver a RAPEL

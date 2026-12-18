@@ -132,7 +132,7 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-100">
+    <main className="min-h-screen bg-[#eef3f8]">
       {/* HEADER */}
       <header className="bg-[var(--rapel-negro)] text-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-4 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6">
@@ -219,7 +219,7 @@ export default function Home() {
       )}
 
       {/* HERO */}
-      <section className="bg-white">
+      <section className="bg-[#e3ebf4]">
         <div className="mx-auto max-w-7xl px-6 py-20">
           <div className="max-w-3xl">
             <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-[#28499a]">
@@ -277,7 +277,7 @@ export default function Home() {
       </section>
 
       {/* PRODUCTOS DESTACADOS */}
-      <section className="bg-white py-16">
+      <section className="bg-[#e3ebf4] py-16">
         <div className="mx-auto max-w-7xl px-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -367,7 +367,7 @@ function Product({ name, code, price, image, stock, loading, onAgregar }) {
           <Link href={"/productos/" + encodeURIComponent(code)} className="hover:underline">{name}</Link>
         </h3>
         <p className="mt-4 text-xl font-bold text-[#28499a]">{price}</p>
-        <Link href={"/productos/" + encodeURIComponent(code)} className="mt-4 block w-full rounded-lg border border-gray-300 py-3 text-center text-sm font-semibold text-gray-900 transition hover:bg-gray-100">
+        <Link href={"/productos/" + encodeURIComponent(code)} className="mt-4 block w-full rounded-lg border-2 border-[#28499a] bg-white py-3 text-center text-sm font-semibold text-[#28499a] transition hover:bg-[#e8eefb]">
           Ver producto
         </Link>
         <button

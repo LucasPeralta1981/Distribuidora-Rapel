@@ -174,7 +174,7 @@ export default function PedidosPage() {
 
   if (!clienteEmail) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-6xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-3xl font-bold">Iniciá sesión para ver tus pedidos</h1>
           <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 font-semibold text-white">
@@ -187,7 +187,7 @@ export default function PedidosPage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-6xl">
           <p className="text-gray-600">Cargando pedidos...</p>
         </div>
@@ -201,7 +201,7 @@ export default function PedidosPage() {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-6xl">
           <h1 className="text-3xl font-bold">Mis pedidos</h1>
 
@@ -225,7 +225,7 @@ export default function PedidosPage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="min-h-screen bg-[#eef3f8] p-8">
       <div className="mx-auto max-w-6xl">
 
         {/* ====================================

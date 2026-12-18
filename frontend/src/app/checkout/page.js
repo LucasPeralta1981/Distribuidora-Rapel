@@ -218,7 +218,7 @@ export default function CheckoutPage() {
 
   if (!clienteEmail) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-2xl font-bold">Iniciá sesión para continuar con la compra</h1>
           <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 text-white">
@@ -231,7 +231,7 @@ export default function CheckoutPage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-5xl">
           <p>Cargando datos de compra...</p>
         </div>
@@ -245,7 +245,7 @@ export default function CheckoutPage() {
 
   if (pedidoCreado) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-3xl">
 
           <div className="rounded-2xl bg-white p-8 shadow-sm">
@@ -368,7 +368,7 @@ export default function CheckoutPage() {
 
   if (!carrito || !carrito.items || carrito.items.length === 0) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-3xl">
 
           <div className="rounded-2xl bg-white p-8 text-center shadow-sm">
@@ -400,7 +400,7 @@ export default function CheckoutPage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="min-h-screen bg-[#eef3f8] p-8">
 
       <div className="mx-auto max-w-5xl">
 

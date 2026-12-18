@@ -126,7 +126,7 @@ export default function ProductoDetalle() {
 
   if (cargando || (producto && !productoActual)) {
     return (
-      <main className="min-h-screen p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <p>Cargando producto...</p>
       </main>
     );
@@ -134,7 +134,7 @@ export default function ProductoDetalle() {
 
   if (error && !productoActual) {
     return (
-      <main className="min-h-screen p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <p className="text-red-600">{error}</p>
 
         <Link
@@ -149,14 +149,14 @@ export default function ProductoDetalle() {
 
   if (!productoActual) {
     return (
-      <main className="min-h-screen p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <p>Producto no encontrado.</p>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[#eef3f8] px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl">
 
         <Link
@@ -261,7 +261,7 @@ export default function ProductoDetalle() {
                   type="button"
                   onClick={agregarAlCarrito}
                   disabled={agregando || !cantidadValida}
-                  className="mt-5 w-full rounded-lg bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400 sm:w-auto"
+                  className="mt-5 w-full rounded-lg bg-[#28499a] px-6 py-3 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 sm:w-auto"
                 >
                   {agregando ? "Agregando..." : "Agregar al carrito"}
                 </button>

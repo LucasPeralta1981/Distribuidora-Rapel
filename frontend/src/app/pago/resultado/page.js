@@ -23,7 +23,7 @@ async function obtenerPedido(pedidoId, signal) {
 
 export default function ResultadoPagoPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-gray-50 p-8"><p>Consultando el estado del pago...</p></main>}>
+    <Suspense fallback={<main className="min-h-screen bg-[#eef3f8] p-8"><p>Consultando el estado del pago...</p></main>}>
       <ResultadoPagoContenido />
     </Suspense>
   );
@@ -92,7 +92,7 @@ function ResultadoPagoContenido() {
 
   if (!pedidoId) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold">No encontramos el pedido</h1>
           <p className="mt-3 text-gray-600">El enlace de resultado no incluye el identificador del pedido.</p>
@@ -106,7 +106,7 @@ function ResultadoPagoContenido() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-3xl">
           <p>Consultando el estado del pago...</p>
         </div>
@@ -116,7 +116,7 @@ function ResultadoPagoContenido() {
 
   if (error || !pedido) {
     return (
-      <main className="min-h-screen bg-gray-50 p-8">
+      <main className="min-h-screen bg-[#eef3f8] p-8">
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold">
             No pudimos mostrar el resultado del pago
@@ -155,7 +155,7 @@ function ResultadoPagoContenido() {
       : "bg-orange-100 text-orange-800";
 
   return (
-    <main className="min-h-screen bg-gray-50 p-8">
+    <main className="min-h-screen bg-[#eef3f8] p-8">
       <div className="mx-auto max-w-3xl">
         <div className="rounded-2xl bg-white p-8 shadow-sm">
           <div className={`rounded-lg p-5 ${color}`}>
