@@ -218,10 +218,10 @@ export default function CheckoutPage() {
 
   if (!clienteEmail) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-2xl font-bold">Iniciá sesión para continuar con la compra</h1>
-          <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 text-white">
+          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 text-white">
             Iniciar sesión
           </Link>
         </div>
@@ -231,9 +231,9 @@ export default function CheckoutPage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl">
-          <p>Cargando datos de compra...</p>
+          <p>Cargando datos de compra…</p>
         </div>
       </main>
     );
@@ -245,7 +245,7 @@ export default function CheckoutPage() {
 
   if (pedidoCreado) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl">
 
           <div className="rounded-2xl bg-white p-8 shadow-sm">
@@ -262,7 +262,7 @@ export default function CheckoutPage() {
               </h1>
 
               <p className="mt-2">
-                Tu pedido fue registrado en RAPEL.
+                Tu pedido fue registrado en R.A.P.E.L.
               </p>
             </div>
 
@@ -333,7 +333,7 @@ export default function CheckoutPage() {
                   type="button"
                   onClick={() => continuarAPago(pedidoCreado.pedido_id)}
                   disabled={procesando}
-                  className="rounded-lg bg-black px-5 py-3 text-center font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                  className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
                 >
                   {procesando ? "Conectando con Mercado Pago..." : "Pagar con Mercado Pago"}
                 </button>
@@ -348,7 +348,7 @@ export default function CheckoutPage() {
 
               <Link
                 href={`/pedidos/${pedidoCreado.pedido_id}`}
-                className="rounded-lg bg-black px-5 py-3 text-center font-semibold text-white hover:bg-gray-800"
+                className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
               >
                 Ver pedido
               </Link>
@@ -368,7 +368,7 @@ export default function CheckoutPage() {
 
   if (!carrito || !carrito.items || carrito.items.length === 0) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl">
 
           <div className="rounded-2xl bg-white p-8 text-center shadow-sm">
@@ -383,7 +383,7 @@ export default function CheckoutPage() {
 
             <Link
               href="/productos"
-              className="mt-6 inline-block rounded-lg bg-black px-6 py-3 font-semibold text-white"
+              className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
             >
               Ver productos
             </Link>
@@ -400,7 +400,7 @@ export default function CheckoutPage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-[#eef3f8] p-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
 
       <div className="mx-auto max-w-5xl">
 
@@ -489,7 +489,7 @@ export default function CheckoutPage() {
 
             <div className="rounded-xl bg-white p-6 shadow-sm">
               <h2 className="text-xl font-bold">Entrega</h2>
-              <p className="mt-2 text-sm text-gray-500">Elegí cómo recibir tu pedido. La tarifa se toma de la configuración de RAPEL.</p>
+              <p className="mt-2 text-sm text-gray-500">Elegí cómo recibir tu pedido. La tarifa se toma de la configuración de R.A.P.E.L.</p>
               <div className="mt-5 space-y-3">
                 <label className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 hover:bg-gray-50">
                   <input type="radio" name="tipo_entrega" value="RETIRO" checked={tipoEntrega === "RETIRO"} onChange={() => setTipoEntrega("RETIRO")} className="mt-1" />
@@ -497,7 +497,7 @@ export default function CheckoutPage() {
                 </label>
                 <label className={`flex items-start gap-3 rounded-lg border p-4 ${tarifaEnvio?.activa ? "cursor-pointer hover:bg-gray-50" : "cursor-not-allowed bg-slate-50 opacity-70"}`}>
                   <input type="radio" name="tipo_entrega" value="ENVIO" disabled={!tarifaEnvio?.activa} checked={tipoEntrega === "ENVIO"} onChange={() => setTipoEntrega("ENVIO")} className="mt-1" />
-                  <span><strong className="block">Envío a domicilio</strong><span className="text-sm text-gray-500">{tarifaEnvio?.activa ? `Tarifa fija: $${Number(tarifaEnvio.monto).toLocaleString("es-AR")}` : "Disponible cuando RAPEL configure la tarifa."}</span></span>
+                  <span><strong className="block">Envío a domicilio</strong><span className="text-sm text-gray-500">{tarifaEnvio?.activa ? `Tarifa fija: $${Number(tarifaEnvio.monto).toLocaleString("es-AR")}` : "Disponible cuando R.A.P.E.L configure la tarifa."}</span></span>
                 </label>
               </div>
               {tipoEntrega === "ENVIO" && <label className="mt-4 block text-sm font-medium text-slate-700">Dirección de entrega<input required maxLength={300} autoComplete="street-address" value={direccionEnvio} onChange={(e) => setDireccionEnvio(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Calle, número, localidad y provincia" /></label>}
@@ -635,7 +635,7 @@ export default function CheckoutPage() {
               <button
                 onClick={crearPedido}
                 disabled={procesando}
-                className="mt-6 w-full rounded-lg bg-black px-6 py-3 font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-400"
+                className="mt-6 w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
               >
                 {procesando
                   ? (medioPago === "MERCADOPAGO" ? "Preparando pago..." : "Creando pedido...")

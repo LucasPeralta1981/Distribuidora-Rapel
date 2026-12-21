@@ -1,0 +1,530 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../../lib/admin";
+import { codigoVisible, marcaVisible, normalizarTexto } from "../../../lib/catalogo.mjs";
+import { calcularPrecio, coeficienteDesdePorcentaje, formatearPrecio } from "../../../lib/tienda.mjs";
+
+const POR_PAGINA = 50;
+const REDONDEOS = [
+  ["peso", "Al peso"],
+  ["10", "A $10"],
+  ["100", "A $100"],
+  ["centavos", "Con centavos"],
+];
+
+function baseDe(producto) {
+  return producto.precio_base ?? producto.precio ?? null;
+}
+
+function coefDe(producto) {
+  return Number(producto.coeficiente || 1);
+}
+
+export default function AdminProductosPage() {
+  const router = useRouter();
+  const [productos, setProductos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [aviso, setAviso] = useState(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [visibles, setVisibles] = useState(POR_PAGINA);
+  const [editando, setEditando] = useState(null);
+
+  const cargar = useCallback(async () => {
+    const resultado = await pedidoAdmin("/productos/");
+    if (resultado.ok && Array.isArray(resultado.datos)) {
+      setProductos(resultado.datos);
+    } else {
+      setAviso({ tipo: "error", texto: mensajeError(resultado, "No se pudieron cargar los productos.") });
+    }
+    setCargando(false);
+  }, []);
+
+  useEffect(() => {
+    if (!esAdminLocal()) {
+      router.replace("/login");
+      return undefined;
+    }
+    const id = window.setTimeout(cargar, 0);
+    return () => window.clearTimeout(id);
+  }, [cargar, router]);
+
+  const categorias = useMemo(
+    () => [...new Set(productos.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
+    [productos]
+  );
+  const marcas = useMemo(
+    () => [...new Set(productos.map((p) => (p.marca || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
+    [productos]
+  );
+  const proveedores = useMemo(
+    () => [...new Set(productos.map((p) => (p.proveedor || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
+    [productos]
+  );
+  const tipos = useMemo(
+    () => [...new Set(productos.map((p) => (p.tipo || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
+    [productos]
+  );
+
+  const filtrados = useMemo(() => {
+    const termino = normalizarTexto(busqueda.trim());
+    return productos.filter((p) =>
+      (!categoria || p.categoria === categoria) &&
+      (!termino || [p.nombre, p.codigo, p.sku, p.marca, marcaVisible(p)].some((v) => normalizarTexto(v).includes(termino)))
+    );
+  }, [busqueda, categoria, productos]);
+
+  const sinCodigo = useMemo(() => productos.filter((p) => !String(p.sku || "").trim()).length, [productos]);
+
+  async function eliminar(producto) {
+    if (!window.confirm(`¿Eliminar "${producto.nombre}" (código ${producto.codigo})?\n\nDeja de verse en la tienda. Los pedidos anteriores no se modifican.`)) return;
+    const resultado = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}`, { method: "DELETE" });
+    if (!resultado.ok) {
+      setAviso({ tipo: "error", texto: mensajeError(resultado, "No se pudo eliminar el producto.") });
+      return;
+    }
+    setAviso({ tipo: "exito", texto: `Se eliminó "${producto.nombre}".` });
+    setProductos((lista) => lista.filter((p) => p !== producto));
+  }
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Productos y precios</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Editá, eliminá y actualizá precios. Precio al público = precio base × coeficiente.
+          </p>
+        </div>
+        <Link href="/admin/cargar-producto" className="btn btn-primario btn-sm">+ Cargar producto</Link>
+      </div>
+
+      {aviso && (
+        <div role={aviso.tipo === "error" ? "alert" : "status"} className={`mt-4 rounded-lg border px-4 py-3 text-sm ${aviso.tipo === "error" ? "border-red-200 bg-red-50 text-red-800" : aviso.tipo === "info" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+          {aviso.texto}
+        </div>
+      )}
+
+      <PreciosMasivos
+        categorias={categorias}
+        marcas={marcas}
+        proveedores={proveedores}
+        tipos={tipos}
+        onAplicado={(texto) => {
+          setAviso({ tipo: "exito", texto });
+          cargar();
+        }}
+      />
+
+      <section className="tarjeta mt-6 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 p-3">
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => { setBusqueda(e.target.value); setVisibles(POR_PAGINA); }}
+            placeholder="Buscar por nombre, código o marca"
+            className="campo h-9 min-h-0 max-w-sm text-sm"
+            aria-label="Buscar productos"
+          />
+          <select value={categoria} onChange={(e) => { setCategoria(e.target.value); setVisibles(POR_PAGINA); }} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Categoría">
+            <option value="">Todas las categorías</option>
+            {categorias.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <p className="ml-auto text-xs text-slate-500">
+            {cargando ? "Cargando…" : `${filtrados.length.toLocaleString("es-AR")} de ${productos.length.toLocaleString("es-AR")} productos · ${sinCodigo} sin SKU`}
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-3 py-2">Código</th>
+                <th className="px-3 py-2">Producto</th>
+                <th className="px-3 py-2">Categoría</th>
+                <th className="px-3 py-2 text-right">Base</th>
+                <th className="px-3 py-2 text-right">Coef.</th>
+                <th className="px-3 py-2 text-right">Precio</th>
+                <th className="px-3 py-2">Venta</th>
+                <th className="px-3 py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtrados.slice(0, visibles).map((p) => (
+                <tr key={p._id || p.codigo} className="hover:bg-slate-50/70">
+                  <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-600">{codigoVisible(p)}</td>
+                  <td className="max-w-xs px-3 py-2">
+                    <p className="line-clamp-2 text-slate-800">{p.nombre}</p>
+                    <p className="text-xs text-slate-400">{marcaVisible(p) || "Sin marca"}{p.proveedor ? ` · ${p.proveedor}` : ""}</p>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{p.categoria}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right text-slate-600">{baseDe(p) == null ? "—" : formatearPrecio(baseDe(p))}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right text-slate-600">{coefDe(p).toLocaleString("es-AR", { maximumFractionDigits: 4 })}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-slate-900">{p.precio == null ? "—" : formatearPrecio(p.precio)}</td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {p.venta_habilitada === false
+                      ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Solo consulta</span>
+                      : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Habilitada</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <div className="inline-flex gap-1.5">
+                      <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>
+                      <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {filtrados.length > visibles && (
+          <div className="border-t border-slate-100 p-3 text-center">
+            <button type="button" onClick={() => setVisibles((v) => v + POR_PAGINA)} className="btn btn-secundario btn-sm">
+              Mostrar más ({(filtrados.length - visibles).toLocaleString("es-AR")} restantes)
+            </button>
+          </div>
+        )}
+      </section>
+
+      {editando && (
+        <EditarProducto
+          producto={editando}
+          categorias={categorias}
+          onCerrar={() => setEditando(null)}
+          onGuardado={(texto) => {
+            setEditando(null);
+            setAviso({ tipo: "exito", texto });
+            cargar();
+          }}
+        />
+      )}
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Precios masivos: filtro + coeficiente o porcentaje, con vista previa.
+// ---------------------------------------------------------------------------
+function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) {
+  const [filtro, setFiltro] = useState({ categoria: "", marca: "", proveedor: "", tipo: "", texto: "" });
+  const [modo, setModo] = useState("porcentaje");
+  const [valor, setValor] = useState("");
+  const [redondeo, setRedondeo] = useState("peso");
+  const [previa, setPrevia] = useState(null);
+  const [error, setError] = useState("");
+  const [trabajando, setTrabajando] = useState(false);
+  const [noDisponible, setNoDisponible] = useState(false);
+
+  function cuerpo(dryRun) {
+    const datos = { redondeo, dry_run: dryRun };
+    for (const [clave, texto] of Object.entries(filtro)) if (texto.trim()) datos[clave] = texto.trim();
+    datos[modo] = Number(String(valor).replace(",", "."));
+    return datos;
+  }
+
+  async function enviar(dryRun) {
+    setError("");
+    if (valor === "" || !Number.isFinite(Number(String(valor).replace(",", ".")))) {
+      setError(modo === "porcentaje" ? "Ingresá el margen en % (ej.: 35)." : "Ingresá el coeficiente (ej.: 1.35).");
+      return;
+    }
+    if (!Object.values(filtro).some((v) => v.trim())) {
+      setError("Elegí al menos un filtro: rubro, marca, proveedor, tipo o texto.");
+      return;
+    }
+    if (!dryRun && !window.confirm(`Se van a actualizar ${previa?.afectados ?? "los"} precios. ¿Confirmás?`)) return;
+    setTrabajando(true);
+    const resultado = await pedidoAdmin("/productos/precios-masivo", { method: "POST", body: JSON.stringify(cuerpo(dryRun)) });
+    setTrabajando(false);
+    if (!resultado.ok) {
+      if (faltaEnServidor(resultado.status)) setNoDisponible(true);
+      else setError(mensajeError(resultado));
+      return;
+    }
+    if (dryRun) {
+      setPrevia(resultado.datos);
+    } else {
+      setPrevia(null);
+      onAplicado(`Precios actualizados: ${resultado.datos.afectados} productos con coeficiente ${resultado.datos.coeficiente}.`);
+    }
+  }
+
+  const cambiarFiltro = (clave) => (e) => {
+    setFiltro((f) => ({ ...f, [clave]: e.target.value }));
+    setPrevia(null);
+  };
+
+  return (
+    <section aria-labelledby="titulo-masivo" className="tarjeta mt-6 p-4 sm:p-5">
+      <h2 id="titulo-masivo" className="text-lg font-bold text-slate-900">Actualizar precios en forma masiva</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Elegí qué productos (por rubro, marca, proveedor o tipo) y el margen sobre el precio base. Primero mirá la vista previa; nada se guarda hasta que tocás &quot;Aplicar&quot;.
+      </p>
+
+      {noDisponible ? (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          El servidor todavía no tiene esta función. Hay que redesplegar el backend (ver deploy_backend.md) y volver a intentar.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Campo etiqueta="Rubro / categoría">
+              <select value={filtro.categoria} onChange={cambiarFiltro("categoria")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {categorias.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Marca">
+              <select value={filtro.marca} onChange={cambiarFiltro("marca")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {marcas.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Proveedor">
+              <select value={filtro.proveedor} onChange={cambiarFiltro("proveedor")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {proveedores.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Tipo">
+              {tipos.length ? (
+                <select value={filtro.tipo} onChange={cambiarFiltro("tipo")} className="campo text-sm">
+                  <option value="">Cualquiera</option>
+                  {tipos.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              ) : (
+                <input value={filtro.tipo} onChange={cambiarFiltro("tipo")} placeholder="Ej.: Auto" className="campo text-sm" />
+              )}
+            </Campo>
+            <Campo etiqueta="Nombre contiene">
+              <input value={filtro.texto} onChange={cambiarFiltro("texto")} placeholder="Ej.: amoladora" className="campo text-sm" />
+            </Campo>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Campo etiqueta="Cómo">
+              <select value={modo} onChange={(e) => { setModo(e.target.value); setPrevia(null); }} className="campo text-sm">
+                <option value="porcentaje">Margen en % sobre la base</option>
+                <option value="coeficiente">Coeficiente (ej.: 1.35)</option>
+              </select>
+            </Campo>
+            <Campo etiqueta={modo === "porcentaje" ? "Margen %" : "Coeficiente"}>
+              <input value={valor} onChange={(e) => { setValor(e.target.value); setPrevia(null); }} inputMode="decimal" placeholder={modo === "porcentaje" ? "35" : "1.35"} className="campo w-32 text-sm" />
+            </Campo>
+            <Campo etiqueta="Redondeo">
+              <select value={redondeo} onChange={(e) => { setRedondeo(e.target.value); setPrevia(null); }} className="campo text-sm">
+                {REDONDEOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
+            </Campo>
+            <button type="button" onClick={() => enviar(true)} disabled={trabajando} className="btn btn-secundario">
+              {trabajando ? "Calculando…" : "Vista previa"}
+            </button>
+            <button type="button" onClick={() => enviar(false)} disabled={trabajando || !previa || previa.afectados === 0} className="btn btn-primario">
+              Aplicar
+            </button>
+          </div>
+          {modo === "porcentaje" && valor !== "" && Number.isFinite(Number(String(valor).replace(",", "."))) && (
+            <p className="mt-2 text-xs text-slate-500">
+              Equivale a coeficiente {coeficienteDesdePorcentaje(Number(String(valor).replace(",", "."))).toLocaleString("es-AR", { maximumFractionDigits: 4 })}. 0 % = precio base.
+            </p>
+          )}
+          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+
+          {previa && (
+            <div className="mt-4 rounded-lg border border-slate-200">
+              <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                <strong>{previa.afectados}</strong> productos cambian (suben {previa.suben}, bajan {previa.bajan}).
+                {previa.sin_precio_base > 0 && <> {previa.sin_precio_base} sin precio base quedan igual.</>}
+                {previa.afectados > previa.vista_previa.length && <> Se muestran los primeros {previa.vista_previa.length}.</>}
+              </p>
+              <div className="max-h-80 overflow-auto">
+                <table className="min-w-full text-xs">
+                  <thead className="sticky top-0 bg-white text-left text-slate-500">
+                    <tr><th className="px-3 py-1.5">Código</th><th className="px-3 py-1.5">Producto</th><th className="px-3 py-1.5 text-right">Base</th><th className="px-3 py-1.5 text-right">Actual</th><th className="px-3 py-1.5 text-right">Nuevo</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {previa.vista_previa.map((c) => (
+                      <tr key={c.codigo}>
+                        <td className="px-3 py-1.5 font-mono">{c.codigo}</td>
+                        <td className="px-3 py-1.5">{c.nombre}</td>
+                        <td className="px-3 py-1.5 text-right">{formatearPrecio(c.precio_base)}</td>
+                        <td className="px-3 py-1.5 text-right">{c.precio_actual == null ? "—" : formatearPrecio(c.precio_actual)}</td>
+                        <td className={`px-3 py-1.5 text-right font-semibold ${c.precio_nuevo > (c.precio_actual ?? 0) ? "text-red-700" : c.precio_nuevo < (c.precio_actual ?? 0) ? "text-emerald-700" : "text-slate-700"}`}>{formatearPrecio(c.precio_nuevo)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Campo({ etiqueta, children }) {
+  return (
+    <label className="grid gap-1 text-xs font-medium text-slate-600">
+      {etiqueta}
+      {children}
+    </label>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Edición de un artículo + su precio (base × coeficiente).
+// ---------------------------------------------------------------------------
+function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
+  const [datos, setDatos] = useState({
+    nombre: producto.nombre || "",
+    sku: producto.sku || "",
+    marca: producto.marca || "",
+    proveedor: producto.proveedor || "",
+    categoria: producto.categoria || "",
+    tipo: producto.tipo || "",
+    descripcion: producto.descripcion || "",
+    imagen: producto.imagen || "",
+    stock: String(producto.stock ?? 0),
+    precio_mayorista: producto.precio_mayorista == null ? "" : String(producto.precio_mayorista),
+    destacado: Boolean(producto.destacado),
+    a_pedido: Boolean(producto.a_pedido),
+    venta_habilitada: producto.venta_habilitada !== false,
+  });
+  const [base, setBase] = useState(baseDe(producto) == null ? "" : String(baseDe(producto)));
+  const [coeficiente, setCoeficiente] = useState(String(coefDe(producto)));
+  const [redondeo, setRedondeo] = useState("peso");
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+
+  const precioNuevo = calcularPrecio(Number(base.replace(",", ".")), Number(coeficiente.replace(",", ".")), redondeo);
+  const cambia = (clave) => (e) => setDatos((d) => ({ ...d, [clave]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+
+  async function guardar(evento) {
+    evento.preventDefault();
+    setError("");
+    const stock = Number(datos.stock);
+    if (!datos.nombre.trim() || !datos.categoria.trim() || !Number.isInteger(stock) || stock < 0) {
+      setError("Revisá nombre, categoría y stock (entero, 0 o más).");
+      return;
+    }
+    setGuardando(true);
+    const cambios = {
+      ...datos,
+      stock,
+      precio_mayorista: datos.precio_mayorista === "" ? null : Number(datos.precio_mayorista),
+    };
+    let resultado = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}`, { method: "PATCH", body: JSON.stringify(cambios) });
+
+    // Backend viejo (sin PATCH): se usa PUT con el producto completo.
+    if (!resultado.ok && faltaEnServidor(resultado.status)) {
+      const completo = {
+        codigo: producto.codigo,
+        sku: datos.sku.trim() || producto.codigo,
+        nombre: datos.nombre.trim(),
+        marca: datos.marca.trim(),
+        proveedor: datos.proveedor.trim(),
+        categoria: datos.categoria.trim(),
+        descripcion: datos.descripcion,
+        precio: Number(producto.precio ?? 0),
+        precio_mayorista: cambios.precio_mayorista,
+        stock,
+        imagen: datos.imagen.trim(),
+        destacado: datos.destacado,
+        a_pedido: datos.a_pedido,
+        venta_habilitada: datos.venta_habilitada,
+      };
+      resultado = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}`, { method: "PUT", body: JSON.stringify(completo) });
+    }
+    if (!resultado.ok) {
+      setGuardando(false);
+      setError(mensajeError(resultado, "No se pudo guardar el producto."));
+      return;
+    }
+
+    // Precio: sólo si cambió la base o el coeficiente.
+    const baseNum = Number(base.replace(",", "."));
+    const coefNum = Number(coeficiente.replace(",", "."));
+    const cambioPrecio = base !== "" && (baseNum !== Number(baseDe(producto)) || coefNum !== coefDe(producto));
+    if (cambioPrecio) {
+      const r = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}/precio`, {
+        method: "PATCH",
+        body: JSON.stringify({ precio_base: baseNum, coeficiente: coefNum, redondeo }),
+      });
+      if (!r.ok) {
+        setGuardando(false);
+        setError(faltaEnServidor(r.status)
+          ? "Los datos se guardaron, pero el servidor todavía no tiene la función de precio base × coeficiente (falta redesplegar el backend)."
+          : mensajeError(r, "Los datos se guardaron, pero no se pudo actualizar el precio."));
+        return;
+      }
+    }
+    setGuardando(false);
+    onGuardado(`Se guardó "${datos.nombre.trim()}".`);
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-editar" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4">
+      <form onSubmit={guardar} className="tarjeta my-6 w-full max-w-3xl p-5 shadow-xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 id="titulo-editar" className="text-lg font-bold text-slate-900">Editar producto</h2>
+            <p className="text-xs text-slate-500">Código <span className="font-mono">{producto.codigo}</span> (no se puede cambiar)</p>
+          </div>
+          <button type="button" onClick={onCerrar} className="btn btn-fantasma btn-sm" aria-label="Cerrar">✕</button>
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Campo etiqueta="Nombre"><input value={datos.nombre} onChange={cambia("nombre")} className="campo text-sm" required /></Campo>
+          <Campo etiqueta="SKU / código visible"><input value={datos.sku} onChange={cambia("sku")} className="campo text-sm" /></Campo>
+          <Campo etiqueta="Marca"><input value={datos.marca} onChange={cambia("marca")} className="campo text-sm" placeholder="Ej.: EMTOP" /></Campo>
+          <Campo etiqueta="Proveedor"><input value={datos.proveedor} onChange={cambia("proveedor")} className="campo text-sm" /></Campo>
+          <Campo etiqueta="Categoría / rubro">
+            <input list="lista-categorias" value={datos.categoria} onChange={cambia("categoria")} className="campo text-sm" required />
+            <datalist id="lista-categorias">{categorias.map((c) => <option key={c} value={c} />)}</datalist>
+          </Campo>
+          <Campo etiqueta="Tipo (opcional)"><input value={datos.tipo} onChange={cambia("tipo")} className="campo text-sm" placeholder="Ej.: Auto, Camioneta, Moto" /></Campo>
+          <Campo etiqueta="Stock"><input type="number" min="0" step="1" value={datos.stock} onChange={cambia("stock")} className="campo text-sm" /></Campo>
+          <Campo etiqueta="Precio mayorista B2B (vacío = igual al minorista)"><input type="number" min="0" step="0.01" value={datos.precio_mayorista} onChange={cambia("precio_mayorista")} className="campo text-sm" /></Campo>
+          <div className="sm:col-span-2"><Campo etiqueta="URL de la imagen"><input value={datos.imagen} onChange={cambia("imagen")} className="campo text-sm" /></Campo></div>
+          <div className="sm:col-span-2"><Campo etiqueta="Descripción"><textarea rows={3} value={datos.descripcion} onChange={cambia("descripcion")} className="campo text-sm" /></Campo></div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.venta_habilitada} onChange={cambia("venta_habilitada")} className="h-4 w-4 accent-[#28499a]" /> Venta habilitada (si no, solo consulta)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.a_pedido} onChange={cambia("a_pedido")} className="h-4 w-4 accent-[#28499a]" /> A pedido (se vende sin stock)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.destacado} onChange={cambia("destacado")} className="h-4 w-4 accent-[#28499a]" /> Destacado en el inicio</label>
+        </div>
+
+        <fieldset className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <legend className="px-1 text-sm font-semibold text-slate-800">Precio al público</legend>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Campo etiqueta="Precio base (ej.: sugerido Impotools + IVA)"><input inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} className="campo text-sm" /></Campo>
+            <Campo etiqueta="Coeficiente (1 = sin margen)"><input inputMode="decimal" value={coeficiente} onChange={(e) => setCoeficiente(e.target.value)} className="campo text-sm" /></Campo>
+            <Campo etiqueta="Redondeo">
+              <select value={redondeo} onChange={(e) => setRedondeo(e.target.value)} className="campo text-sm">
+                {REDONDEOS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+              </select>
+            </Campo>
+            <div className="grid gap-1 text-xs font-medium text-slate-600">
+              Precio resultante
+              <p className="flex min-h-10 items-center text-lg font-bold text-slate-900">{precioNuevo == null || base === "" ? "—" : formatearPrecio(precioNuevo)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            Precio actual: {producto.precio == null ? "sin precio" : formatearPrecio(producto.precio)}. Coeficiente 1,30 = 30 % sobre la base.
+          </p>
+        </fieldset>
+
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onCerrar} className="btn btn-fantasma">Cancelar</button>
+          <button type="submit" disabled={guardando} className="btn btn-primario">{guardando ? "Guardando…" : "Guardar cambios"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -122,10 +122,10 @@ export default function OfertasCarrusel() {
   if (ofertas.length === 0) return null;
 
   return (
-    <section aria-labelledby="titulo-ofertas" className="bg-[#eef3f8]">
-      <div className="mx-auto max-w-7xl px-4 pb-2 pt-6 sm:px-6">
+    <section aria-labelledby="titulo-ofertas" className="bg-transparent">
+      <div className="mx-auto max-w-7xl px-4 pb-2 pt-10 sm:px-6">
         <div className="mb-4 flex items-end justify-between gap-4">
-          <h2 id="titulo-ofertas" className="text-2xl font-bold text-[#28499a] sm:text-3xl">
+          <h2 id="titulo-ofertas" className="text-xl font-bold text-slate-900 sm:text-2xl">
             Ofertas del día
           </h2>
           {desbordado && (
@@ -134,7 +134,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual - 1)}
                 aria-label="Oferta anterior"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#28499a] text-xl font-bold text-white shadow transition hover:bg-[#1b3474]"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#28499a] shadow-sm transition hover:border-[#28499a]"
               >
                 ‹
               </button>
@@ -142,7 +142,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual + 1)}
                 aria-label="Oferta siguiente"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#28499a] text-xl font-bold text-white shadow transition hover:bg-[#1b3474]"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#28499a] shadow-sm transition hover:border-[#28499a]"
               >
                 ›
               </button>
@@ -168,7 +168,7 @@ export default function OfertasCarrusel() {
             className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {ofertas.map((oferta, i) => {
-              const alt = oferta.titulo || `Oferta ${i + 1} de RAPEL`;
+              const alt = oferta.titulo || `Oferta ${i + 1} de R.A.P.E.L`;
               const imagen = (
                 <img
                   src={urlImagen(oferta)}

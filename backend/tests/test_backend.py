@@ -73,7 +73,7 @@ def fake_db(**collections):
     names = {
         "clientes", "pedidos", "pagos", "facturas", "contadores",
         "productos", "carritos", "alertas", "cupones", "categorias",
-        "configuracion", "proveedores", "envios", "ofertas",
+        "configuracion", "proveedores", "envios", "ofertas", "videos",
     }
     result = {name: Mock(name=f"{name}_collection") for name in names}
     result.update(collections)

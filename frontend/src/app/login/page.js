@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authFetch } from "../../lib/api";
+import { avisarCambioDeSesion } from "../../lib/sesion";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -36,7 +37,7 @@ export default function LoginPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.detail || "Credenciales inválidas");
+        throw new Error(data.detail || "Email o contraseña incorrectos.");
       }
 
       const token = data.token;
@@ -53,6 +54,7 @@ export default function LoginPage() {
       localStorage.setItem("userCustomerType", usuario.tipo || "B2C");
       localStorage.setItem("userEmail", usuario.email);
       localStorage.setItem("userName", usuario.nombre);
+      avisarCambioDeSesion();
 
       if (usuario.debe_cambiar_password) {
         setPasswordActual(password);
@@ -62,7 +64,7 @@ export default function LoginPage() {
 
       // Redirigimos según el rol validado por el backend.
       if (rol === "ADMIN") {
-        router.push("/admin/pedidos");
+        router.push("/admin/dashboard");
       } else {
         router.push("/");
       }
@@ -130,7 +132,7 @@ export default function LoginPage() {
       const datos = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) throw new Error(datos.detail || "No se pudo actualizar la contraseña.");
       const rol = localStorage.getItem("userRole") || "CLIENTE";
-      router.push(rol === "ADMIN" ? "/admin/pedidos" : "/");
+      router.push(rol === "ADMIN" ? "/admin/dashboard" : "/");
     } catch (err) {
       setError(err.message || "No se pudo actualizar la contraseña.");
     }
@@ -138,7 +140,7 @@ export default function LoginPage() {
 
   if (requiereCambio) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
+      <main className="flex min-h-[70vh] items-center justify-center px-4 py-10">
         <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
           <h1 className="text-2xl font-bold text-[#173274]">Elegí una nueva contraseña</h1>
           <p className="mt-2 text-sm text-slate-600">Esta cuenta se creó con una clave temporal. Antes de continuar, reemplazala por una contraseña propia de al menos 12 caracteres.</p>
@@ -154,13 +156,13 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
+    <main className="flex min-h-[70vh] items-center justify-center px-4 py-10">
       <section aria-labelledby="titulo-login" className="w-full max-w-md rounded-lg bg-white p-6 shadow-md sm:p-8">
         <Link href="/" className="mb-6 inline-block text-sm font-semibold text-gray-600 hover:text-black">
-          ← Volver a RAPEL
+          ← Volver a la tienda
         </Link>
         <h1 id="titulo-login" className="mb-6 text-center text-2xl font-bold text-gray-900">
-          Iniciar Sesión - RAPEL
+          Iniciar sesión
         </h1>
 
         {error && (
@@ -207,13 +209,13 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className={`w-full py-3 px-4 rounded-lg font-semibold text-white transition ${
+            className={`w-full py-2 px-4 rounded-lg text-sm font-semibold text-white transition ${
               loading
                 ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800"
+                : "bg-[#28499a] hover:bg-[#1f3a7d]"
             }`}
           >
-            {loading ? "Ingresando..." : "Iniciar Sesión"}
+            {loading ? "Ingresando..." : "Iniciar sesión"}
           </button>
         </form>
 
@@ -234,7 +236,7 @@ export default function LoginPage() {
           ) : (
             <section className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-left">
               <h2 className="font-bold text-[#173274]">Crear la primera cuenta administradora</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Solo funciona una vez. El servidor debe tener configurada la llave ADMIN_BOOTSTRAP_TOKEN; pegala aquí sin compartirla por el chat.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Solo funciona una vez. El servidor debe tener configurada la llave ADMIN_BOOTSTRAP_TOKEN; pegala acá sin compartirla por el chat.</p>
               <form onSubmit={handleInicializarAdmin} className="mt-4 space-y-3">
                 {[
                   ["nombre", "Nombre", "text"],

@@ -6,7 +6,12 @@ import { useParams } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../../lib/api";
 import ImagenProducto from "../../../lib/ImagenProducto";
 import { enlaceWhatsApp, mensajeProducto } from "../../../lib/whatsapp";
-import { disponible, etiquetaStock, maximoPedido, esAPedido } from "../../../lib/stock";
+import { disponible, etiquetaStock, maximoPedido, esAPedido, esSoloConsulta } from "../../../lib/stock";
+import { marcaVisible } from "../../../lib/catalogo.mjs";
+import { useConfiguracionPublica } from "../../../lib/configuracion";
+import { formatearPrecio } from "../../../lib/tienda.mjs";
+import LogoMarca from "../../../components/LogoMarca";
+import { IconoCarrito, IconoWhatsApp } from "../../../components/Iconos";
 
 
 export default function ProductoDetalle() {
@@ -19,6 +24,7 @@ export default function ProductoDetalle() {
   const [agregando, setAgregando] = useState(false);
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
+  const configuracion = useConfiguracionPublica();
 
   useEffect(() => {
     if (!codigo) return undefined;
@@ -106,7 +112,7 @@ export default function ProductoDetalle() {
         );
       }
 
-      setMensaje(datos.mensaje || "Producto agregado al carrito");
+      setMensaje(datos.mensaje || "Producto agregado al carrito.");
 
     } catch (err) {
       console.error(err);
@@ -126,20 +132,20 @@ export default function ProductoDetalle() {
 
   if (cargando || (producto && !productoActual)) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
-        <p>Cargando producto...</p>
+      <main className="mx-auto max-w-6xl px-4 py-8 text-sm text-slate-500 sm:px-6">
+        <p>Cargando producto…</p>
       </main>
     );
   }
 
   if (error && !productoActual) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
-        <p className="text-red-600">{error}</p>
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <p className="text-red-700">{error}</p>
 
         <Link
           href="/productos"
-          className="mt-4 inline-block"
+          className="btn btn-secundario btn-sm mt-4"
         >
           ← Volver a productos
         </Link>
@@ -149,153 +155,183 @@ export default function ProductoDetalle() {
 
   if (!productoActual) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <p>Producto no encontrado.</p>
       </main>
     );
   }
 
+  const marca = marcaVisible(productoActual);
+  const consulta = esSoloConsulta(productoActual) || productoActual.precio == null;
+  const numeroWhatsApp = configuracion.whatsapp_numero;
+
   return (
-    <main className="min-h-screen bg-[#eef3f8] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-6xl">
+    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      <nav aria-label="Ruta de navegación" className="text-xs text-slate-500">
+        <Link href="/" className="hover:text-[#28499a]">Inicio</Link>
+        <span aria-hidden="true" className="mx-1.5">/</span>
+        <Link href="/productos" className="hover:text-[#28499a]">Productos</Link>
+        {productoActual.categoria && (
+          <>
+            <span aria-hidden="true" className="mx-1.5">/</span>
+            <Link href={`/productos?categoria=${encodeURIComponent(productoActual.categoria)}`} className="hover:text-[#28499a]">
+              {productoActual.categoria}
+            </Link>
+          </>
+        )}
+      </nav>
 
-        <Link
-          href="/productos"
-          className="mb-6 inline-block rounded text-sm font-semibold text-gray-700 hover:text-black hover:underline"
-        >
-          ← Volver a productos
-        </Link>
+      <div className="mt-4 grid gap-6 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 md:grid-cols-2 md:gap-10">
+        <div className="relative aspect-square overflow-hidden rounded-xl bg-white">
+          <ImagenProducto
+            src={productoActual.imagen}
+            alt={productoActual.nombre}
+            sizes="(max-width: 768px) 100vw, 50vw"
+            padding="p-4 sm:p-8"
+          />
+        </div>
 
-        <div className="grid gap-6 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm sm:gap-8 sm:p-8 md:grid-cols-2">
-          <div className="relative aspect-square overflow-hidden rounded-xl bg-gray-100">
-            <ImagenProducto
-              src={productoActual.imagen}
-              alt={productoActual.nombre}
-              sizes="(max-width: 768px) 100vw, 50vw"
-              className="p-4 sm:p-8"
-            />
+        <div className="flex flex-col">
+          <div className="flex min-h-9 flex-wrap items-center gap-3">
+            {marca && <LogoMarca nombre={marca} alto={30} />}
+            {productoActual.categoria && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{productoActual.categoria}</span>
+            )}
           </div>
 
-          <div className="flex flex-col">
-            <p className="text-sm font-semibold uppercase tracking-wide text-gray-500">
-              {productoActual.marca || "RAPEL"} · {productoActual.categoria || "Producto"}
-            </p>
+          <h1 className="mt-3 text-2xl font-bold leading-tight text-slate-900 sm:text-[1.75rem]">
+            {productoActual.nombre}
+          </h1>
 
-            <h1 className="mt-3 text-3xl font-bold leading-tight text-gray-900 sm:text-4xl">
-              {productoActual.nombre}
-            </h1>
-
-            <p className="mt-3 text-sm text-gray-500">Código: {productoActual.codigo}</p>
-
-            {productoActual.precio_tipo === "MAYORISTA" && (
-              <p className="mt-6 text-sm font-semibold text-[#28499a]">Precio mayorista</p>
+          <dl className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
+            <div className="flex gap-1">
+              <dt>Código:</dt>
+              <dd className="font-mono text-slate-700">{productoActual.codigo}</dd>
+            </div>
+            {productoActual.sku && productoActual.sku !== productoActual.codigo && (
+              <div className="flex gap-1">
+                <dt>SKU:</dt>
+                <dd className="font-mono text-slate-700">{productoActual.sku}</dd>
+              </div>
             )}
-            <p className="mt-8 text-3xl font-bold text-gray-900">
-              {productoActual.precio == null
-                ? "Consultar precio"
-                : "$" + Number(productoActual.precio).toLocaleString("es-AR")}
-            </p>
+            {marca && (
+              <div className="flex gap-1">
+                <dt>Marca:</dt>
+                <dd className="text-slate-700">{marca}</dd>
+              </div>
+            )}
+          </dl>
 
-            <p className={`mt-3 inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) ? "bg-sky-100 text-sky-800" : "bg-green-100 text-green-800") : "bg-red-100 text-red-800"}`}>
+          <div className="mt-5 rounded-xl bg-slate-50 p-4">
+            {productoActual.precio_tipo === "MAYORISTA" && (
+              <p className="text-xs font-semibold uppercase text-[#28499a]">Precio mayorista</p>
+            )}
+            <p className="text-3xl font-bold text-slate-900">
+              {consulta ? "Consultar precio" : formatearPrecio(productoActual.precio)}
+            </p>
+            <p className={`mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) && !(Number(productoActual.stock) > 0) ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800") : consulta ? "bg-slate-200 text-slate-700" : "bg-red-100 text-red-800"}`}>
               {etiquetaStock(productoActual)}
             </p>
 
-            <div className="mt-8 border-t pt-6">
-              <h2 className="mb-2 text-lg font-semibold">Descripción</h2>
-              <p className="whitespace-pre-line leading-7 text-gray-700">
-                {productoActual.descripcion || "Consultanos para conocer más detalles de este producto."}
-              </p>
-            </div>
-
             {disponible(productoActual) && (
-              <div className="mt-8">
-                <label htmlFor="cantidad" className="mb-2 block font-semibold">
+              <div className="mt-4">
+                <label htmlFor="cantidad" className="mb-1.5 block text-sm font-medium text-slate-700">
                   Cantidad
                 </label>
-                <div className="flex w-fit items-center rounded-lg border border-gray-300">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex w-fit items-center rounded-lg border border-slate-300 bg-white">
+                    <button
+                      type="button"
+                      aria-label="Disminuir cantidad"
+                      onClick={() => setCantidad(String(Math.max(1, (Number(cantidad) || 1) - 1)))}
+                      disabled={cantidadNumero <= 1}
+                      className="h-9 w-9 rounded-l-lg text-lg text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <input
+                      id="cantidad"
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max={maximoPedido(productoActual)}
+                      step="1"
+                      value={cantidad}
+                      onChange={(event) => setCantidad(event.target.value)}
+                      onBlur={() => {
+                        const valor = Number(cantidad);
+                        if (!Number.isInteger(valor) || valor < 1) setCantidad("1");
+                        else if (valor > maximoPedido(productoActual)) setCantidad(String(maximoPedido(productoActual)));
+                      }}
+                      className="h-9 w-14 border-x border-slate-300 text-center text-sm outline-none"
+                      aria-describedby="limite-stock"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Aumentar cantidad"
+                      onClick={() => setCantidad(String(Math.min(maximoPedido(productoActual), (Number(cantidad) || 0) + 1)))}
+                      disabled={cantidadNumero >= maximoPedido(productoActual)}
+                      className="h-9 w-9 rounded-r-lg text-lg text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    aria-label="Disminuir cantidad"
-                    onClick={() => setCantidad(String(Math.max(1, (Number(cantidad) || 1) - 1)))}
-                    disabled={cantidadNumero <= 1}
-                    className="h-11 w-11 rounded-l-lg text-lg font-semibold hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    onClick={agregarAlCarrito}
+                    disabled={agregando || !cantidadValida}
+                    className="btn btn-primario px-5"
                   >
-                    −
-                  </button>
-                  <input
-                    id="cantidad"
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    max={maximoPedido(productoActual)}
-                    step="1"
-                    value={cantidad}
-                    onChange={(event) => setCantidad(event.target.value)}
-                    onBlur={() => {
-                      const valor = Number(cantidad);
-                      if (!Number.isInteger(valor) || valor < 1) setCantidad("1");
-                      else if (valor > maximoPedido(productoActual)) setCantidad(String(maximoPedido(productoActual)));
-                    }}
-                    className="h-11 w-16 border-x border-gray-300 text-center outline-none"
-                    aria-describedby="limite-stock"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Aumentar cantidad"
-                    onClick={() => setCantidad(String(Math.min(maximoPedido(productoActual), (Number(cantidad) || 0) + 1)))}
-                    disabled={cantidadNumero >= maximoPedido(productoActual)}
-                    className="h-11 w-11 rounded-r-lg text-lg font-semibold hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    +
+                    <IconoCarrito className="h-4 w-4" />
+                    {agregando ? "Agregando…" : "Agregar al carrito"}
                   </button>
                 </div>
-                <p id="limite-stock" className="mt-2 text-sm text-gray-500">
+                <p id="limite-stock" className="mt-2 text-xs text-slate-500">
                   {esAPedido(productoActual)
                     ? (Number(productoActual.stock) > 0
                       ? `Hay ${productoActual.stock} en stock; si pedís más, el resto va a pedido.`
                       : "Producto a pedido: coordinamos la entrega por WhatsApp.")
                     : `Máximo disponible: ${productoActual.stock}`}
                 </p>
-
-                <button
-                  type="button"
-                  onClick={agregarAlCarrito}
-                  disabled={agregando || !cantidadValida}
-                  className="mt-5 w-full rounded-lg bg-[#28499a] px-6 py-3 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 sm:w-auto"
-                >
-                  {agregando ? "Agregando..." : "Agregar al carrito"}
-                </button>
               </div>
             )}
 
             <a
-              href={enlaceWhatsApp(mensajeProducto(productoActual, cantidadValida ? cantidadNumero : 1))}
+              href={enlaceWhatsApp(mensajeProducto(productoActual, cantidadValida ? cantidadNumero : 1), numeroWhatsApp)}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-5 inline-flex w-full items-center justify-center rounded-lg bg-[#25D366] px-6 py-3 font-semibold text-white no-underline hover:bg-[#1ebe5b] sm:w-auto"
+              className="btn btn-whatsapp mt-4 px-5"
             >
+              <IconoWhatsApp className="h-4 w-4" />
               {disponible(productoActual) ? "Pedir por WhatsApp" : "Consultar por WhatsApp"}
             </a>
+          </div>
 
-            {mensaje && (
-              <div role="status" className="mt-6 rounded-lg bg-green-100 p-4 text-green-800">
-                <p>{mensaje}</p>
-                <Link href="/carrito" className="mt-2 inline-block font-semibold underline">
-                  Ver carrito
+          {mensaje && (
+            <div role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+              <p>{mensaje}</p>
+              <Link href="/carrito" className="mt-1 inline-block font-semibold underline">
+                Ver carrito
+              </Link>
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p>{error}</p>
+              {error.includes("Iniciá sesión") && (
+                <Link href="/login" className="mt-1 inline-block font-semibold underline">
+                  Iniciar sesión
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
+          )}
 
-            {error && (
-              <div role="alert" className="mt-6 rounded-lg bg-red-100 p-4 text-red-800">
-                <p>{error}</p>
-                {error.includes("Iniciá sesión") && (
-                  <Link href="/login" className="mt-2 inline-block font-semibold underline">
-                    Iniciar sesión
-                  </Link>
-                )}
-              </div>
-            )}
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <h2 className="mb-2 text-base font-semibold text-slate-900">Descripción</h2>
+            <p className="whitespace-pre-line text-sm leading-6 text-slate-700">
+              {productoActual.descripcion || "Consultanos para conocer más detalles de este producto."}
+            </p>
           </div>
         </div>
       </div>

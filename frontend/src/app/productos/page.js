@@ -1,495 +1,278 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { filtrarProductos } from "../../lib/catalogo.mjs";
-import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
-import ImagenProducto from "../../lib/ImagenProducto";
-import { disponible, etiquetaStock } from "../../lib/stock";
+import { filtrarProductos, marcaVisible } from "../../lib/catalogo.mjs";
+import { API_URL, getCurrentUser } from "../../lib/api";
+import { useConfiguracionPublica } from "../../lib/configuracion";
+import { useAgregarAlCarrito } from "../../lib/useAgregarAlCarrito";
+import Aviso from "../../components/Aviso";
+import TarjetaProducto, { GrillaProductos } from "../../components/TarjetaProducto";
+
+const POR_PAGINA = 40;
 
 export default function ProductosPage() {
   return (
-    <Suspense fallback={<main style={{ padding: "24px" }}>Cargando catálogo...</main>}>
+    <Suspense fallback={<main className="mx-auto max-w-7xl px-4 py-8 text-sm text-slate-500 sm:px-6">Cargando catálogo…</main>}>
       <CatalogoProductos />
     </Suspense>
   );
 }
 
 function CatalogoProductos() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [productos, setProductos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [busqueda, setBusqueda] = useState(() => searchParams.get("buscar") || "");
-  const [categoria, setCategoria] = useState(() => searchParams.get("categoria") || "");
-  const [soloConStock, setSoloConStock] = useState(false);
-  const [orden, setOrden] = useState("relevancia");
-  const [agregandoCodigo, setAgregandoCodigo] = useState("");
-  const [mensaje, setMensaje] = useState(null);
 
   useEffect(() => {
     const controlador = new AbortController();
-
     const usuario = getCurrentUser();
     const headers = usuario?.token ? { Authorization: `Bearer ${usuario.token}` } : undefined;
     fetch(`${API_URL}/productos/`, { headers, signal: controlador.signal })
       .then(async (respuesta) => {
-        if (!respuesta.ok) {
-          throw new Error("No se pudieron obtener los productos");
-        }
+        if (!respuesta.ok) throw new Error("No se pudieron obtener los productos");
         return respuesta.json();
       })
-      .then((datos) => setProductos(datos))
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          console.error("Error cargando productos:", error);
-          setError("No se pudieron cargar los productos.");
+      .then((datos) => setProductos(Array.isArray(datos) ? datos : []))
+      .catch((err) => {
+        if (err.name !== "AbortError") {
+          console.error("Error cargando productos:", err);
+          setError("No se pudieron cargar los productos. Probá de nuevo en unos minutos.");
         }
       })
       .finally(() => {
         if (!controlador.signal.aborted) setCargando(false);
       });
-
     return () => controlador.abort();
   }, []);
 
-  const categorias = useMemo(
-    () =>
-      [...new Set(productos.map((producto) => producto.categoria).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b, "es")),
+  // Al cambiar la búsqueda o la categoría desde el encabezado, el listado se reinicia.
+  const clave = `${searchParams.get("buscar") || ""}|${searchParams.get("categoria") || ""}|${searchParams.get("marca") || ""}`;
+  return (
+    <Listado
+      key={clave}
+      productos={productos}
+      cargando={cargando}
+      error={error}
+      busquedaInicial={searchParams.get("buscar") || ""}
+      categoriaInicial={searchParams.get("categoria") || ""}
+      marcaInicial={searchParams.get("marca") || ""}
+    />
+  );
+}
+
+function contar(lista, obtener) {
+  const mapa = new Map();
+  for (const item of lista) {
+    const valor = obtener(item);
+    if (!valor) continue;
+    mapa.set(valor, (mapa.get(valor) || 0) + 1);
+  }
+  return [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0], "es"));
+}
+
+function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial, marcaInicial }) {
+  const [busqueda, setBusqueda] = useState(busquedaInicial);
+  const [categoria, setCategoria] = useState(categoriaInicial);
+  const [marca, setMarca] = useState(marcaInicial);
+  const [soloConStock, setSoloConStock] = useState(false);
+  const [orden, setOrden] = useState("relevancia");
+  const [visibles, setVisibles] = useState(POR_PAGINA);
+  const { agregar, agregando, aviso, cerrarAviso } = useAgregarAlCarrito();
+  const configuracion = useConfiguracionPublica();
+
+  const catalogo = useMemo(
+    () => productos.filter((producto) => producto.categoria && producto.categoria !== "string"),
     [productos]
+  );
+  const categorias = useMemo(() => contar(catalogo, (producto) => producto.categoria), [catalogo]);
+  const marcas = useMemo(
+    () => contar(catalogo.filter((producto) => !categoria || producto.categoria === categoria), marcaVisible),
+    [catalogo, categoria]
   );
 
   const productosFiltrados = useMemo(
-    () => filtrarProductos(productos, { busqueda, categoria, soloConStock, orden }),
-    [busqueda, categoria, orden, productos, soloConStock]
+    () => filtrarProductos(catalogo, { busqueda, categoria, marca, soloConStock, orden }),
+    [busqueda, catalogo, categoria, marca, orden, soloConStock]
   );
 
-  async function agregarAlCarrito(producto) {
-    const usuario = getCurrentUser();
-    if (!usuario) {
-      router.push("/login");
-      return;
-    }
+  const hayFiltros = busqueda || categoria || marca || soloConStock || orden !== "relevancia";
+  const titulo = busqueda ? `Resultados para “${busqueda}”` : categoria || (marca ? marca : "Todos los productos");
 
-    setAgregandoCodigo(producto.codigo);
-    setMensaje(null);
-
-    try {
-      const respuesta = await authFetch(`${API_URL}/carrito/agregar`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cliente_email: usuario.email,
-          codigo_producto: producto.codigo,
-          cantidad: 1,
-        }),
-      });
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        throw new Error(datos.detail || "No se pudo agregar el producto.");
-      }
-
-      setMensaje({
-        tipo: "exito",
-        texto: `${producto.nombre} se agregó al carrito.`,
-      });
-    } catch (error) {
-      setMensaje({
-        tipo: "error",
-        texto: error.message || "No se pudo agregar el producto.",
-      });
-    } finally {
-      setAgregandoCodigo("");
-    }
+  function limpiar() {
+    setBusqueda("");
+    setCategoria("");
+    setMarca("");
+    setSoloConStock(false);
+    setOrden("relevancia");
+    setVisibles(POR_PAGINA);
   }
 
+  const cambiar = (setter) => (valor) => {
+    setter(valor);
+    setVisibles(POR_PAGINA);
+  };
+
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        padding: "clamp(24px, 5vw, 50px) clamp(16px, 5vw, 60px)",
-        background: "#eef3f8",
-      }}
-    >
-      <div
-        style={{
-          maxWidth: "1200px",
-          margin: "0 auto",
-        }}
-      >
-        <nav aria-label="Navegación" style={{ marginBottom: "24px" }}>
-          <Link href="/" style={{ color: "#475467", textDecoration: "none" }}>
-            Inicio
-          </Link>
-          <span aria-hidden="true" style={{ margin: "0 10px", color: "#98a2b3" }}>
-            /
-          </span>
-          <span aria-current="page" style={{ color: "#111827", fontWeight: 600 }}>
-            Productos
-          </span>
-          <Link
-            href="/carrito"
-            style={{ float: "right", color: "#111827", fontWeight: 700 }}
-          >
-            Ver carrito
-          </Link>
-        </nav>
+    <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <nav aria-label="Ruta de navegación" className="text-xs text-slate-500">
+        <Link href="/" className="hover:text-[#28499a]">Inicio</Link>
+        <span aria-hidden="true" className="mx-1.5">/</span>
+        <Link href="/productos" className="hover:text-[#28499a]">Productos</Link>
+        {categoria && (
+          <>
+            <span aria-hidden="true" className="mx-1.5">/</span>
+            <span aria-current="page" className="text-slate-700">{categoria}</span>
+          </>
+        )}
+      </nav>
 
-        <div style={{ marginBottom: "40px" }}>
-          <p
-            style={{
-              color: "#667085",
-              fontSize: "14px",
-              fontWeight: "700",
-              letterSpacing: "2px",
-              marginBottom: "10px",
-            }}
-          >
-            RAPEL • TANDIL
-          </p>
-
-          <h1
-            style={{
-              fontSize: "42px",
-              fontWeight: "800",
-              margin: 0,
-              color: "#111827",
-            }}
-          >
-            Productos
-          </h1>
-
-          <p
-            style={{
-              marginTop: "12px",
-              color: "#667085",
-              fontSize: "18px",
-            }}
-          >
-            Herramientas, lubricantes, neumáticos y repuestos.
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 sm:text-[1.75rem]">{titulo}</h1>
+          <p aria-live="polite" className="mt-0.5 text-sm text-slate-500">
+            {cargando ? "Cargando…" : `${productosFiltrados.length.toLocaleString("es-AR")} ${productosFiltrados.length === 1 ? "producto" : "productos"}`}
           </p>
         </div>
+      </div>
 
-        <section
-          aria-label="Buscar y filtrar productos"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-            alignItems: "end",
-            gap: "16px",
-            padding: "20px",
-            marginBottom: "24px",
-            background: "white",
-            border: "1px solid #e5e7eb",
-            borderRadius: "12px",
-          }}
-        >
-          <label style={{ display: "grid", gap: "7px", color: "#344054", fontWeight: 600 }}>
-            Buscar
-            <input
-              type="search"
-              value={busqueda}
-              onChange={(event) => setBusqueda(event.target.value)}
-              placeholder="Nombre, marca o código"
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "11px 12px",
-                border: "1px solid #d0d5dd",
-                borderRadius: "8px",
-                font: "inherit",
-              }}
-            />
-          </label>
-
-          <label style={{ display: "grid", gap: "7px", color: "#344054", fontWeight: 600 }}>
-            Categoría
-            <select
-              value={categoria}
-              onChange={(event) => setCategoria(event.target.value)}
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "11px 12px",
-                border: "1px solid #d0d5dd",
-                borderRadius: "8px",
-                background: "white",
-                font: "inherit",
-              }}
-            >
-              <option value="">Todas las categorías</option>
-              {categorias.map((nombre) => (
-                <option key={nombre} value={nombre}>
+      <div className="mt-5 grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        {/* Filtros (escritorio) */}
+        <aside aria-label="Filtros" className="hidden lg:block">
+          <div className="sticky top-36 space-y-6 text-sm">
+            <BloqueFiltro titulo="Categorías">
+              <BotonFiltro activo={!categoria} onClick={() => { cambiar(setCategoria)(""); setMarca(""); }}>Todas</BotonFiltro>
+              {categorias.map(([nombre, cantidad]) => (
+                <BotonFiltro key={nombre} activo={categoria === nombre} onClick={() => { cambiar(setCategoria)(nombre); setMarca(""); }} cantidad={cantidad}>
                   {nombre}
-                </option>
+                </BotonFiltro>
               ))}
-            </select>
-          </label>
-
-          <label style={{ display: "grid", gap: "7px", color: "#344054", fontWeight: 600 }}>
-            Ordenar por
-            <select
-              value={orden}
-              onChange={(event) => setOrden(event.target.value)}
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "11px 12px",
-                border: "1px solid #d0d5dd",
-                borderRadius: "8px",
-                background: "white",
-                font: "inherit",
-              }}
-            >
-              <option value="relevancia">Relevancia</option>
-              <option value="precio-asc">Precio: menor a mayor</option>
-              <option value="precio-desc">Precio: mayor a menor</option>
-              <option value="nombre">Nombre: A a Z</option>
-            </select>
-          </label>
-
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "9px",
-              minHeight: "44px",
-              color: "#344054",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={soloConStock}
-              onChange={(event) => setSoloConStock(event.target.checked)}
-            />
-            Mostrar solo disponibles
-          </label>
-        </section>
-
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "12px",
-            marginBottom: "18px",
-            color: "#475467",
-          }}
-        >
-          <p aria-live="polite" style={{ margin: 0 }}>
-            {productosFiltrados.length} {productosFiltrados.length === 1 ? "producto" : "productos"}
-          </p>
-          {(busqueda || categoria || soloConStock || orden !== "relevancia") && (
-            <button
-              type="button"
-              onClick={() => {
-                setBusqueda("");
-                setCategoria("");
-                setSoloConStock(false);
-                setOrden("relevancia");
-              }}
-              style={{
-                padding: "8px 12px",
-                border: "1px solid #d0d5dd",
-                borderRadius: "8px",
-                background: "white",
-                cursor: "pointer",
-              }}
-            >
-              Limpiar filtros
-            </button>
-          )}
-        </div>
-
-        {mensaje && (
-          <p
-            role={mensaje.tipo === "error" ? "alert" : "status"}
-            style={{
-              padding: "12px 16px",
-              marginBottom: "20px",
-              borderRadius: "8px",
-              background: mensaje.tipo === "error" ? "#fff1f2" : "#ecfdf3",
-              color: mensaje.tipo === "error" ? "#b42318" : "#027a48",
-            }}
-          >
-            {mensaje.texto}
-          </p>
-        )}
-
-        {cargando && (
-          <div
-            style={{
-              background: "white",
-              padding: "30px",
-              borderRadius: "12px",
-            }}
-          >
-            Cargando productos...
+            </BloqueFiltro>
+            {marcas.length > 0 && (
+              <BloqueFiltro titulo="Marcas">
+                <BotonFiltro activo={!marca} onClick={() => cambiar(setMarca)("")}>Todas</BotonFiltro>
+                {marcas.map(([nombre, cantidad]) => (
+                  <BotonFiltro key={nombre} activo={marca === nombre} onClick={() => cambiar(setMarca)(nombre)} cantidad={cantidad}>
+                    {nombre}
+                  </BotonFiltro>
+                ))}
+              </BloqueFiltro>
+            )}
+            <BloqueFiltro titulo="Disponibilidad">
+              <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-slate-700">
+                <input type="checkbox" checked={soloConStock} onChange={(e) => cambiar(setSoloConStock)(e.target.checked)} className="h-4 w-4 accent-[#28499a]" />
+                Solo disponibles para comprar
+              </label>
+            </BloqueFiltro>
           </div>
-        )}
+        </aside>
 
-        {error && (
-          <div
-            style={{
-              background: "#fff1f2",
-              color: "#b42318",
-              padding: "20px",
-              borderRadius: "12px",
-              marginBottom: "25px",
-            }}
-          >
-            {error}
+        <section aria-label="Listado de productos">
+          {/* Barra de herramientas */}
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 sm:p-2.5">
+            <label className="relative min-w-0 flex-1 basis-full sm:basis-60">
+              <span className="sr-only">Filtrar dentro del listado</span>
+              <input
+                type="search"
+                value={busqueda}
+                onChange={(e) => cambiar(setBusqueda)(e.target.value)}
+                placeholder="Filtrar por nombre, marca o código"
+                className="campo h-9 min-h-0 rounded-lg text-sm"
+              />
+            </label>
+            <label className="lg:hidden">
+              <span className="sr-only">Categoría</span>
+              <select value={categoria} onChange={(e) => { cambiar(setCategoria)(e.target.value); setMarca(""); }} className="campo h-9 min-h-0 w-auto py-1 text-sm">
+                <option value="">Todas las categorías</option>
+                {categorias.map(([nombre]) => <option key={nombre} value={nombre}>{nombre}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Ordenar por</span>
+              <select value={orden} onChange={(e) => setOrden(e.target.value)} className="campo h-9 min-h-0 w-auto py-1 text-sm">
+                <option value="relevancia">Más relevantes</option>
+                <option value="precio-asc">Menor precio</option>
+                <option value="precio-desc">Mayor precio</option>
+                <option value="nombre">Nombre (A-Z)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 px-1 text-sm text-slate-700 lg:hidden">
+              <input type="checkbox" checked={soloConStock} onChange={(e) => cambiar(setSoloConStock)(e.target.checked)} className="h-4 w-4 accent-[#28499a]" />
+              Disponibles
+            </label>
+            {hayFiltros && (
+              <button type="button" onClick={limpiar} className="btn btn-fantasma btn-sm ml-auto">Limpiar filtros</button>
+            )}
           </div>
-        )}
 
-        {!cargando && !error && (
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns:
-                "repeat(auto-fill, minmax(260px, 1fr))",
-              gap: "25px",
-            }}
-          >
-            {productosFiltrados.map((producto) => (
-              <article
-                key={producto._id}
-                style={{
-                  background: "white",
-                  borderRadius: "14px",
-                  overflow: "hidden",
-                  border: "1px solid #e5e7eb",
-                  boxShadow:
-                    "0 4px 12px rgba(0,0,0,0.05)",
-                }}
-              >
-                <div
-                  style={{
-                    height: "220px",
-                    position: "relative",
-                    background: "#f3f4f6",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                  }}
-                >
-                  <ImagenProducto
-                    src={producto.imagen}
-                    alt={producto.nombre}
-                    sizes="(max-width: 640px) 100vw, (max-width: 1200px) 50vw, 33vw"
+          {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+
+          {cargando ? (
+            <GrillaProductos>
+              {Array.from({ length: 10 }, (_, i) => (
+                <div key={i} className="aspect-[3/5] animate-pulse rounded-xl border border-slate-200/70 bg-white" />
+              ))}
+            </GrillaProductos>
+          ) : !error && productosFiltrados.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+              <h2 className="text-lg font-semibold text-slate-900">No encontramos productos</h2>
+              <p className="mt-1 text-sm text-slate-500">Probá con otro nombre, código o categoría.</p>
+              {hayFiltros && <button type="button" onClick={limpiar} className="btn btn-secundario btn-sm mt-4">Ver todos los productos</button>}
+            </div>
+          ) : (
+            <>
+              <GrillaProductos>
+                {productosFiltrados.slice(0, visibles).map((producto) => (
+                  <TarjetaProducto
+                    key={producto._id || producto.codigo}
+                    producto={producto}
+                    onAgregar={agregar}
+                    agregando={agregando === producto.codigo}
+                    numeroWhatsApp={configuracion.whatsapp_numero}
                   />
-                </div>
-
-                <div style={{ padding: "22px" }}>
-                  <p
-                    style={{
-                      color: "#667085",
-                      fontSize: "13px",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    {producto.marca || "RAPEL"}
+                ))}
+              </GrillaProductos>
+              {productosFiltrados.length > visibles && (
+                <div className="mt-6 flex flex-col items-center gap-2">
+                  <p className="text-xs text-slate-500">
+                    Mostrando {visibles.toLocaleString("es-AR")} de {productosFiltrados.length.toLocaleString("es-AR")}
                   </p>
-
-                  <h2
-                    style={{
-                      fontSize: "20px",
-                      fontWeight: "700",
-                      color: "#111827",
-                      margin: "0 0 10px",
-                    }}
-                  >
-                    {producto.nombre}
-                  </h2>
-
-                  <p
-                    style={{
-                      color: "#667085",
-                      fontSize: "14px",
-                      minHeight: "40px",
-                    }}
-                  >
-                    {producto.descripcion || "Producto RAPEL"}
-                  </p>
-
-                  {producto.precio_tipo === "MAYORISTA" && (
-                    <p className="mb-1 text-sm font-semibold text-[#28499a]">Precio mayorista</p>
-                  )}
-                  <p
-                    style={{
-                      color: "#111827",
-                      fontSize: "24px",
-                      fontWeight: "800",
-                      marginTop: "18px",
-                    }}
-                  >
-                    {producto.precio == null
-                      ? "Consultar precio"
-                      : "$" + Number(producto.precio).toLocaleString("es-AR")}
-                  </p>
-
-                  <p
-                    style={{
-                      fontSize: "13px",
-                      color:
-                        disponible(producto)
-                          ? "#027a48"
-                          : "#b42318",
-                      marginTop: "8px",
-                    }}
-                  >
-                    {producto.stock > 0
-                      ? `Stock disponible: ${producto.stock}`
-                      : etiquetaStock(producto)}
-                  </p>
-
-                  <Link
-                    href={`/productos/${encodeURIComponent(producto.codigo)}`}
-                    className="mt-[18px] block w-full rounded-lg border-2 border-[#28499a] bg-white p-3 text-center font-bold text-[#28499a] no-underline transition hover:bg-[#e8eefb]"
-                  >
-                    Ver producto
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => agregarAlCarrito(producto)}
-                    disabled={!disponible(producto) || agregandoCodigo === producto.codigo}
-                    className="mt-2.5 block w-full cursor-pointer rounded-lg bg-[#28499a] p-3 font-bold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 disabled:text-white"
-                  >
-                    {!disponible(producto)
-                      ? (producto.precio == null ? "Sólo consulta" : "Sin stock")
-                      : agregandoCodigo === producto.codigo
-                        ? "Agregando..."
-                        : "Agregar al carrito"}
+                  <button type="button" onClick={() => setVisibles((v) => v + POR_PAGINA)} className="btn btn-secundario">
+                    Mostrar más productos
                   </button>
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {!cargando && !error && productosFiltrados.length === 0 && (
-          <div
-            style={{
-              padding: "44px 24px",
-              borderRadius: "12px",
-              background: "white",
-              textAlign: "center",
-              color: "#475467",
-            }}
-          >
-            <h2 style={{ margin: "0 0 8px", color: "#111827" }}>
-              No encontramos productos
-            </h2>
-            <p style={{ margin: 0 }}>Probá con otro nombre, código o categoría.</p>
-          </div>
-        )}
+              )}
+            </>
+          )}
+        </section>
       </div>
+
+      <Aviso aviso={aviso} onCerrar={cerrarAviso} />
     </main>
+  );
+}
+
+function BloqueFiltro({ titulo, children }) {
+  return (
+    <div>
+      <h2 className="mb-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{titulo}</h2>
+      <div className="flex max-h-72 flex-col overflow-y-auto">{children}</div>
+    </div>
+  );
+}
+
+function BotonFiltro({ activo, onClick, cantidad, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activo}
+      className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left transition ${activo ? "bg-[#eaf0fb] font-semibold text-[#28499a]" : "text-slate-700 hover:bg-slate-100"}`}
+    >
+      <span className="truncate">{children}</span>
+      {cantidad != null && <span className="ml-2 text-xs text-slate-400">{cantidad}</span>}
+    </button>
   );
 }

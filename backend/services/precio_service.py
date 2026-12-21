@@ -37,6 +37,10 @@ def producto_para_usuario(producto, usuario=None):
     if usuario and usuario.get("rol") == "ADMIN":
         return resultado
 
+    # La base y el coeficiente de rentabilidad son internos.
+    for campo in ("precio_base", "coeficiente", "precio_costo"):
+        resultado.pop(campo, None)
+
     if resultado.get("venta_habilitada") is False:
         for campo in ("precio", "precio_lista", "precio_oferta", "precio_mayorista",
                       "precio_costo", "precios_por_cantidad", "precio_final"):

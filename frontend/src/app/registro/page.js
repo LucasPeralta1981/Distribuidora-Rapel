@@ -18,12 +18,12 @@ export default function RegistroPage() {
     setError("");
 
     if (!nombre.trim() || !email.trim() || !password || !telefono.trim()) {
-      setError("Por favor, completá todos los campos obligatorios");
+      setError("Completá todos los campos obligatorios.");
       return;
     }
 
     if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres");
+      setError("La contraseña debe tener al menos 6 caracteres.");
       return;
     }
 
@@ -60,7 +60,7 @@ export default function RegistroPage() {
 
   if (registrado) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-10">
+      <main className="flex min-h-[70vh] items-center justify-center px-4 py-10">
         <section aria-labelledby="titulo-registro-exitoso" className="w-full max-w-md rounded-lg bg-white p-6 text-center shadow-md sm:p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-2xl text-green-800" aria-hidden="true">
             ✓
@@ -69,9 +69,9 @@ export default function RegistroPage() {
             Cuenta creada
           </h1>
           <p role="status" className="mt-3 text-gray-600">
-            Tu cuenta RAPEL ya está lista. Iniciá sesión para continuar.
+            Tu cuenta de R.A.P.E.L ya está lista. Iniciá sesión para continuar.
           </p>
-          <Link href="/login" className="mt-6 inline-block w-full rounded-lg bg-black px-5 py-3 font-semibold text-white hover:bg-gray-800">
+          <Link href="/login" className="mt-6 inline-block w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]">
             Iniciar sesión
           </Link>
           <Link href="/" className="mt-4 inline-block text-sm font-semibold text-gray-600 hover:text-black">
@@ -83,13 +83,13 @@ export default function RegistroPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 py-8">
+    <main className="flex min-h-[70vh] items-center justify-center px-4 py-8">
       <section aria-labelledby="titulo-registro" className="w-full max-w-md rounded-lg bg-white p-6 shadow-md sm:p-8">
         <Link href="/" className="mb-6 inline-block text-sm font-semibold text-gray-600 hover:text-black">
-          ← Volver a RAPEL
+          ← Volver a la tienda
         </Link>
         <h1 id="titulo-registro" className="mb-2 text-center text-2xl font-bold text-gray-900">
-          Crear Cuenta - RAPEL
+          Crear cuenta
         </h1>
         <p className="text-center text-gray-600 mb-6 text-sm">
           Registro rápido para clientes minoristas (B2C)
@@ -114,7 +114,7 @@ export default function RegistroPage() {
               required
               autoComplete="name"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Ej: Juan Pérez"
+              placeholder="Ej.: Juan Pérez"
             />
           </div>
 
@@ -132,7 +132,7 @@ export default function RegistroPage() {
               autoCapitalize="none"
               inputMode="email"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Ej: juan@ejemplo.com"
+              placeholder="Ej.: juan@ejemplo.com"
             />
           </div>
 
@@ -149,7 +149,7 @@ export default function RegistroPage() {
               autoComplete="tel"
               inputMode="tel"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Ej: 2494123456"
+              placeholder="Ej.: 2494123456"
             />
           </div>
 
@@ -173,10 +173,10 @@ export default function RegistroPage() {
           <button
             type="submit"
             disabled={loading}
-            className={`w-full py-3 px-4 rounded-lg font-semibold text-white transition ${
+            className={`w-full py-2 px-4 rounded-lg text-sm font-semibold text-white transition ${
               loading
                 ? "bg-gray-400 cursor-not-allowed"
-                : "bg-black hover:bg-gray-800"
+                : "bg-[#28499a] hover:bg-[#1f3a7d]"
             }`}
           >
             {loading ? "Registrando..." : "Registrarse"}

@@ -242,10 +242,10 @@ export default function CarritoPage() {
 
   if (!clienteEmail) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-2xl font-bold">Iniciá sesión para ver tu carrito</h1>
-          <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 text-white">
+          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 text-white">
             Iniciar sesión
           </Link>
         </div>
@@ -255,9 +255,9 @@ export default function CarritoPage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl">
-          <p>Cargando carrito...</p>
+          <p>Cargando carrito…</p>
         </div>
       </main>
     );
@@ -269,7 +269,7 @@ export default function CarritoPage() {
 
   if (error && !carrito) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl">
           <p className="text-red-600">
             {error}
@@ -278,14 +278,14 @@ export default function CarritoPage() {
           {getCurrentUser() ? (
             <button
               onClick={cargarCarrito}
-              className="mt-4 rounded-lg bg-black px-5 py-2 text-white"
+              className="mt-4 rounded-lg text-sm bg-[#28499a] px-5 py-2 text-white"
             >
               Reintentar
             </button>
           ) : (
             <Link
               href="/login"
-              className="mt-4 inline-block rounded-lg bg-black px-5 py-2 text-white"
+              className="mt-4 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 text-white"
             >
               Iniciar sesión
             </Link>
@@ -302,7 +302,7 @@ export default function CarritoPage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-[#eef3f8] p-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-5xl">
 
         {/* ENCABEZADO */}
@@ -358,7 +358,7 @@ export default function CarritoPage() {
 
             <Link
               href="/productos"
-              className="mt-6 inline-block rounded-lg bg-black px-6 py-3 font-semibold text-white"
+              className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
             >
               Ver productos
             </Link>
@@ -561,7 +561,7 @@ export default function CarritoPage() {
                   type="button"
                   onClick={() => router.push("/checkout")}
                   disabled={procesando || items.length === 0}
-                  className="mt-6 w-full rounded-lg bg-black px-6 py-3 text-center font-semibold text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
+                  className="mt-6 w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
                 >
                   Continuar compra
                 </button>

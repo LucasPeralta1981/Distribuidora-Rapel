@@ -72,7 +72,7 @@ function CargarProductoContenido() {
       !Number.isInteger(stock) ||
       stock < 0
     ) {
-      setMensaje("❌ Por favor, completá todos los campos obligatorios.");
+      setMensaje("❌ Completá todos los campos obligatorios.");
       setLoading(false);
       return;
     }
@@ -134,10 +134,10 @@ function CargarProductoContenido() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
+    <div className="min-h-screen bg-[#f5f7fa] p-4 sm:p-6">
       <div className="mx-auto max-w-5xl rounded-lg bg-white p-6 shadow-md sm:p-8">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-3xl font-bold text-gray-900">{modoMasivo ? "Importar productos - RAPEL" : "Cargar Nuevo Producto - RAPEL"}</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{modoMasivo ? "Importar productos" : "Cargar nuevo producto"}</h1>
           <button
             type="button"
             onClick={() => { setModoMasivo((actual) => !actual); setMensaje(""); }}
@@ -179,7 +179,7 @@ function CargarProductoContenido() {
                 onChange={handleChange}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-                placeholder="Ej: Amoladora Bosch GWS700"
+                placeholder="Ej.: Amoladora Bosch GWS700"
               />
             </div>
 
@@ -195,7 +195,7 @@ function CargarProductoContenido() {
                 onChange={handleChange}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-                placeholder="Ej: AMO001"
+                placeholder="Ej.: AMO001"
               />
             </div>
           </div>
@@ -211,7 +211,7 @@ function CargarProductoContenido() {
               value={producto.sku}
               onChange={handleChange}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Ej: BOS-GWS700"
+              placeholder="Ej.: BOS-GWS700"
             />
           </div>
 
@@ -230,7 +230,7 @@ function CargarProductoContenido() {
                 min="0"
                 step="0.01"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-                placeholder="Ej: 159999"
+                placeholder="Ej.: 159999"
               />
             </div>
 
@@ -253,7 +253,7 @@ function CargarProductoContenido() {
                 min="0"
                 step="1"
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-                placeholder="Ej: 10"
+                placeholder="Ej.: 10"
               />
             </div>
           </div>
@@ -265,7 +265,7 @@ function CargarProductoContenido() {
               onChange={(e) => setProducto(prev => ({ ...prev, venta_habilitada: e.target.checked }))}
               className="mt-1"
             />
-            <span><strong>Venta habilitada.</strong> Si lo destildás, el producto queda sólo para consulta: el público ve fotos y datos, sin precio ni carrito, con el botón de WhatsApp.</span>
+            <span><strong>Venta habilitada.</strong> Si lo destildás, el producto queda solo para consulta: el público ve fotos y datos, sin precio ni carrito, con el botón de WhatsApp.</span>
           </label>
 
           <div>
@@ -297,7 +297,7 @@ function CargarProductoContenido() {
               value={producto.proveedor}
               onChange={handleChange}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Nombre del proveedor cargado en RAPEL"
+              placeholder="Nombre del proveedor (ej.: Impotools)"
             />
           </div>
 
@@ -323,10 +323,10 @@ function CargarProductoContenido() {
               className={`flex-1 py-3 px-4 rounded-lg font-semibold text-white transition ${
                 loading
                   ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-black hover:bg-gray-800"
+                  : "bg-[#28499a] hover:bg-[#1f3a7d]"
               }`}
             >
-              {loading ? "Cargando..." : "Guardar Producto"}
+              {loading ? "Cargando…" : "Guardar producto"}
             </button>
             
             <button

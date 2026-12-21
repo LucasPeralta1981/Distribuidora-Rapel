@@ -24,6 +24,16 @@ class Producto(BaseModel):
 
     precio_oferta: float = Field(default=0, ge=0)
 
+    # Precio al consumidor = precio_base × coeficiente (ver services/margen_service.py).
+    # precio_base: precio de referencia (ej.: sugerido de Impotools + IVA).
+    precio_base: float | None = Field(default=None, ge=0)
+
+    # Coeficiente de rentabilidad: 1.0 = sin margen extra sobre la base.
+    coeficiente: float = Field(default=1.0, ge=0.1, le=10)
+
+    # Tipo o subrubro opcional (ej.: "Auto", "Camioneta", "Moto") para filtrar precios masivos.
+    tipo: str = ""
+
     stock: int = Field(ge=0)
 
     stock_minimo: int = Field(default=0, ge=0)

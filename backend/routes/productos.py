@@ -5,6 +5,13 @@ from pydantic import BaseModel, Field
 
 from database.mongodb import db
 from models.producto import Producto
+from services.margen_service import (
+    REDONDEO_POR_DEFECTO,
+    calcular_cambio,
+    coeficiente_desde_porcentaje,
+    filtro_masivo,
+    validar_coeficiente,
+)
 from services.precio_service import producto_para_usuario
 from services.security_service import obtener_usuario_opcional, verificar_admin
 
@@ -16,6 +23,67 @@ router = APIRouter(
 
 class PrecioMayoristaActualizado(BaseModel):
     precio_mayorista: float | None = Field(default=None, ge=0)
+
+
+class EdicionProducto(BaseModel):
+    """Edición parcial desde el panel: sólo se guardan los campos enviados.
+
+    El precio no se edita acá: se cambia con PATCH /productos/{codigo}/precio
+    (base × coeficiente) para no perder el margen.
+    """
+    nombre: str | None = Field(default=None, min_length=1, max_length=200)
+    sku: str | None = Field(default=None, max_length=80)
+    marca: str | None = Field(default=None, max_length=80)
+    proveedor: str | None = Field(default=None, max_length=80)
+    categoria: str | None = Field(default=None, min_length=1, max_length=80)
+    tipo: str | None = Field(default=None, max_length=80)
+    descripcion: str | None = Field(default=None, max_length=4000)
+    stock: int | None = Field(default=None, ge=0)
+    imagen: str | None = Field(default=None, max_length=1000)
+    destacado: bool | None = None
+    a_pedido: bool | None = None
+    venta_habilitada: bool | None = None
+    precio_mayorista: float | None = Field(default=None, ge=0)
+    unidad_medida: str | None = Field(default=None, max_length=20)
+    iva: float | None = Field(default=None, ge=0, le=100)
+    venta_minima: int | None = Field(default=None, gt=0)
+
+
+class CambioPrecio(BaseModel):
+    precio_base: float | None = Field(default=None, ge=0)
+    coeficiente: float | None = None
+    porcentaje: float | None = None
+    redondeo: str = REDONDEO_POR_DEFECTO
+    dry_run: bool = False
+
+
+class CambioPrecioMasivo(BaseModel):
+    categoria: str | None = None
+    rubro: str | None = None  # sinónimo de categoría
+    marca: str | None = None
+    tipo: str | None = None
+    proveedor: str | None = None
+    texto: str | None = None
+    codigos: list[str] | None = None
+    coeficiente: float | None = None
+    porcentaje: float | None = None
+    redondeo: str = REDONDEO_POR_DEFECTO
+    dry_run: bool = True
+
+
+MAXIMO_VISTA_PREVIA = 200
+
+
+def _coeficiente_pedido(coeficiente, porcentaje, obligatorio: bool):
+    if coeficiente is not None and porcentaje is not None:
+        raise HTTPException(status_code=400, detail="Mandá coeficiente o porcentaje, no los dos.")
+    if coeficiente is not None:
+        return validar_coeficiente(coeficiente)
+    if porcentaje is not None:
+        return coeficiente_desde_porcentaje(porcentaje)
+    if obligatorio:
+        raise HTTPException(status_code=400, detail="Indicá un coeficiente (ej.: 1.25) o un porcentaje (ej.: 25).")
+    return None
 
 # =====================================
 # LISTAR PRODUCTOS ACTIVOS
@@ -199,9 +267,10 @@ def crear_producto(
             detail="El SKU ya existe"
         )
 
-    resultado = db.productos.insert_one(
-        producto.model_dump()
-    )
+    documento = producto.model_dump()
+    if documento.get("precio_base") is None:
+        documento["precio_base"] = documento.get("precio")
+    resultado = db.productos.insert_one(documento)
 
     return {
 
@@ -246,7 +315,8 @@ def actualizar_producto(
             {
                 clave: valor
                 for clave, valor in producto.model_dump().items()
-                if clave not in ("a_pedido", "venta_habilitada") or clave in producto.model_fields_set
+                if clave not in ("a_pedido", "venta_habilitada", "precio_base", "coeficiente", "tipo")
+                or clave in producto.model_fields_set
             }
         }
     )
@@ -280,6 +350,161 @@ def actualizar_precio_mayorista(
     if resultado.matched_count == 0:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     return {"ok": True, "precio_mayorista": datos.precio_mayorista}
+
+
+# =====================================
+# PRECIOS: BASE × COEFICIENTE
+# =====================================
+
+@router.post("/precios-masivo")
+def cambiar_precios_masivo(
+    datos: CambioPrecioMasivo,
+    _: dict = Depends(verificar_admin)
+):
+    """Aplica un coeficiente (o margen %) a todos los productos del filtro.
+
+    Con ``dry_run`` (por defecto) sólo devuelve la vista previa sin guardar.
+    """
+    coeficiente = _coeficiente_pedido(datos.coeficiente, datos.porcentaje, obligatorio=True)
+    filtro = filtro_masivo(
+        categoria=datos.categoria or datos.rubro,
+        marca=datos.marca,
+        tipo=datos.tipo,
+        proveedor=datos.proveedor,
+        texto=datos.texto,
+        codigos=datos.codigos,
+    )
+
+    cambios = []
+    sin_precio = []
+    for producto in db.productos.find(filtro):
+        cambio = calcular_cambio(producto, coeficiente=coeficiente, redondeo=datos.redondeo)
+        if cambio is None:
+            sin_precio.append(producto.get("codigo"))
+        else:
+            cambios.append(cambio)
+
+    if not datos.dry_run:
+        for cambio in cambios:
+            db.productos.update_one(
+                {"codigo": cambio["codigo"], "activo": True},
+                {"$set": {
+                    "precio_base": cambio["precio_base"],
+                    "coeficiente": cambio["coeficiente"],
+                    "precio": cambio["precio_nuevo"],
+                }},
+            )
+
+    return {
+        "ok": True,
+        "dry_run": datos.dry_run,
+        "coeficiente": coeficiente,
+        "afectados": len(cambios),
+        "sin_precio_base": len(sin_precio),
+        "codigos_sin_precio_base": sin_precio[:50],
+        "suben": sum(1 for c in cambios if (c["precio_actual"] or 0) < c["precio_nuevo"]),
+        "bajan": sum(1 for c in cambios if (c["precio_actual"] or 0) > c["precio_nuevo"]),
+        "vista_previa": cambios[:MAXIMO_VISTA_PREVIA],
+    }
+
+
+@router.post("/precios-migrar")
+def migrar_precio_base(
+    dry_run: bool = Query(default=True),
+    _: dict = Depends(verificar_admin)
+):
+    """Copia el precio publicado a precio_base (coeficiente 1.0) donde falte.
+
+    No cambia ningún precio visible: sólo completa la base para poder usar
+    coeficientes después.
+    """
+    filtro = {"precio_base": None, "precio": {"$ne": None}}
+    pendientes = db.productos.count_documents(filtro)
+    if dry_run:
+        return {"ok": True, "dry_run": True, "pendientes": pendientes}
+
+    modificados = 0
+    for producto in db.productos.find(filtro, {"_id": 1, "precio": 1, "coeficiente": 1}):
+        db.productos.update_one(
+            {"_id": producto["_id"]},
+            {"$set": {
+                "precio_base": producto.get("precio"),
+                "coeficiente": 1.0 if producto.get("coeficiente") is None else producto["coeficiente"],
+            }},
+        )
+        modificados += 1
+    return {"ok": True, "dry_run": False, "modificados": modificados}
+
+
+@router.patch("/{codigo}/precio")
+def cambiar_precio_producto(
+    codigo: str,
+    datos: CambioPrecio,
+    _: dict = Depends(verificar_admin)
+):
+    producto = db.productos.find_one({"codigo": codigo, "activo": True})
+    if not producto:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+    coeficiente = _coeficiente_pedido(datos.coeficiente, datos.porcentaje, obligatorio=False)
+    if datos.precio_base is None and coeficiente is None:
+        raise HTTPException(status_code=400, detail="Indicá un precio base, un coeficiente o un porcentaje.")
+
+    cambio = calcular_cambio(
+        producto,
+        precio_base=datos.precio_base,
+        coeficiente=coeficiente,
+        redondeo=datos.redondeo,
+    )
+    if cambio is None:
+        raise HTTPException(
+            status_code=400,
+            detail="El producto no tiene precio. Cargá primero un precio base.",
+        )
+
+    if not datos.dry_run:
+        db.productos.update_one(
+            {"codigo": codigo, "activo": True},
+            {"$set": {
+                "precio_base": cambio["precio_base"],
+                "coeficiente": cambio["coeficiente"],
+                "precio": cambio["precio_nuevo"],
+            }},
+        )
+    return {"ok": True, "dry_run": datos.dry_run, **cambio}
+
+
+@router.patch("/{codigo}")
+def editar_producto(
+    codigo: str,
+    datos: EdicionProducto,
+    _: dict = Depends(verificar_admin)
+):
+    cambios = {
+        campo: getattr(datos, campo)
+        for campo in datos.model_fields_set
+        if getattr(datos, campo) is not None or campo == "precio_mayorista"
+    }
+    for campo in ("nombre", "sku", "marca", "proveedor", "categoria", "tipo", "descripcion", "imagen", "unidad_medida"):
+        if isinstance(cambios.get(campo), str):
+            cambios[campo] = cambios[campo].strip()
+    if cambios.get("nombre") == "" or cambios.get("categoria") == "":
+        raise HTTPException(status_code=400, detail="El nombre y la categoría no pueden quedar vacíos.")
+    if not cambios:
+        raise HTTPException(status_code=400, detail="No se envió ningún cambio.")
+
+    if cambios.get("sku"):
+        sku_existente = db.productos.find_one({"sku": cambios["sku"], "activo": True})
+        if sku_existente and sku_existente.get("codigo") != codigo:
+            raise HTTPException(status_code=409, detail="El SKU ya pertenece a otro producto")
+
+    if "venta_habilitada" in cambios:
+        cambios["solo_consulta"] = not cambios["venta_habilitada"]
+
+    resultado = db.productos.update_one({"codigo": codigo, "activo": True}, {"$set": cambios})
+    if resultado.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+    return {"ok": True, "mensaje": "Producto actualizado", "cambios": sorted(cambios)}
 
 
 # =====================================

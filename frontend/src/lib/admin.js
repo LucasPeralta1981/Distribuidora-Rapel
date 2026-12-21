@@ -1,0 +1,37 @@
+"use client";
+import { API_URL } from "./api";
+
+// Pedido autenticado del panel. Devuelve { ok, status, datos }.
+export async function pedidoAdmin(ruta, opciones = {}) {
+  const token = typeof window !== "undefined" ? window.localStorage.getItem("token") || "" : "";
+  const headers = new Headers(opciones.headers || {});
+  headers.set("Authorization", `Bearer ${token}`);
+  if (opciones.body && !(opciones.body instanceof FormData) && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers });
+  } catch {
+    return { ok: false, status: 0, datos: { detail: "No se pudo conectar con el servidor." } };
+  }
+  const datos = await respuesta.json().catch(() => ({}));
+  return { ok: respuesta.ok, status: respuesta.status, datos };
+}
+
+// 404/405: el backend publicado todavía no tiene esta función (falta redesplegar).
+export function faltaEnServidor(status) {
+  return status === 404 || status === 405;
+}
+
+export function mensajeError(resultado, porDefecto = "No se pudo completar la operación.") {
+  const detalle = resultado?.datos?.detail;
+  if (Array.isArray(detalle)) return detalle.map((d) => d.msg).join(". ");
+  return detalle || porDefecto;
+}
+
+export function esAdminLocal() {
+  if (typeof window === "undefined") return false;
+  const rol = window.localStorage.getItem("userRole") || window.localStorage.getItem("userTipo") || "";
+  return rol.toUpperCase() === "ADMIN";
+}

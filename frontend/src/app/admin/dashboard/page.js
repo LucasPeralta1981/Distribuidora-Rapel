@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -112,7 +113,7 @@ export default function AdminDashboard() {
       });
 
       if (res.ok) {
-        setMensaje("✅ Producto cargado con éxito!");
+        setMensaje("✅ ¡Producto cargado con éxito!");
         setNuevoProducto({ nombre: "", codigo: "", sku: "", precio: "", precio_mayorista: "", stock: "", categoria: "Herramientas", descripcion: "" });
         await cargarProductos();
       } else {
@@ -158,9 +159,9 @@ export default function AdminDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
-      <div className="max-w-4xl mx-auto bg-white p-6 rounded-lg shadow">
-        <h1 className="text-3xl font-bold mb-6">Panel de Administración - RAPEL</h1>
+    <div className="min-h-screen bg-[#f5f7fa] p-4 sm:p-6">
+      <div className="max-w-5xl mx-auto bg-white p-6 rounded-xl border border-slate-200">
+        <h1 className="text-3xl font-bold mb-6">Panel de administración</h1>
 
         <section aria-label="Resumen de la tienda" className="mb-8">
           {errorMetricas && <p role="status" className="mb-3 rounded bg-yellow-50 p-3 text-yellow-800">{errorMetricas}</p>}
@@ -185,7 +186,7 @@ export default function AdminDashboard() {
         </section>
         
         <div className="mb-8">
-          <h2 className="text-xl font-semibold mb-4">Cargar Nuevo Producto</h2>
+          <h2 className="text-xl font-semibold mb-4">Cargar nuevo producto</h2>
           {mensaje && <p role={mensaje.includes("❌") ? "alert" : "status"} aria-live="polite" className={`mb-4 ${mensaje.includes("✅") ? "text-green-600" : "text-red-600"}`}>{mensaje}</p>}
           <form onSubmit={handleCargarProducto} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <input
@@ -202,7 +203,7 @@ export default function AdminDashboard() {
               id="dashboard-codigo"
               type="text"
               aria-label="Código del producto"
-              placeholder="Código (ej: AMO001)"
+              placeholder="Código (ej.: AMO001)"
               value={nuevoProducto.codigo}
               onChange={(e) => setNuevoProducto({ ...nuevoProducto, codigo: e.target.value })}
               required
@@ -273,16 +274,16 @@ export default function AdminDashboard() {
               rows="3"
               className="border p-2 rounded md:col-span-2"
             />
-            <button type="submit" disabled={creando} className="md:col-span-2 bg-black text-white py-2 rounded hover:bg-gray-800 font-semibold disabled:cursor-not-allowed disabled:bg-gray-400">
-              {creando ? "Guardando..." : "Cargar Producto"}
+            <button type="submit" disabled={creando} className="btn btn-primario md:col-span-2">
+              {creando ? "Guardando..." : "Cargar producto"}
             </button>
           </form>
         </div>
 
         <div>
-          <h2 className="text-xl font-semibold mb-4">Productos Cargados</h2>
+          <h2 className="text-xl font-semibold mb-4">Productos cargados</h2>
           {loading ? (
-            <p>Cargando...</p>
+            <p>Cargando…</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full border">
@@ -318,16 +319,11 @@ export default function AdminDashboard() {
           )}
         </div>
         
-        <div className="mt-6">
-          <button onClick={() => router.push("/")} className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600">
-            Volver al Inicio
-          </button>
-          <button onClick={() => router.push("/admin/pedidos")} className="ml-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
-            Ver Pedidos
-          </button>
-          <button onClick={() => router.push("/admin/ofertas")} className="ml-4 bg-[#168fb7] text-white px-4 py-2 rounded hover:bg-[#117697]">
-            Ofertas del inicio
-          </button>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link href="/admin/productos" className="btn btn-primario btn-sm">Editar productos y precios</Link>
+          <Link href="/admin/pedidos" className="btn btn-secundario btn-sm">Ver pedidos</Link>
+          <Link href="/admin/presupuestos" className="btn btn-secundario btn-sm">Armar presupuesto</Link>
+          <Link href="/admin/configuracion" className="btn btn-secundario btn-sm">WhatsApp y videos</Link>
         </div>
       </div>
     </div>

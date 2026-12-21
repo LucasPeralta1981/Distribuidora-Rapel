@@ -174,10 +174,10 @@ export default function PedidosPage() {
 
   if (!clienteEmail) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-6xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-3xl font-bold">Iniciá sesión para ver tus pedidos</h1>
-          <Link href="/login" className="mt-5 inline-block rounded-lg bg-black px-5 py-3 font-semibold text-white">
+          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white">
             Iniciar sesión
           </Link>
         </div>
@@ -187,9 +187,9 @@ export default function PedidosPage() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-6xl">
-          <p className="text-gray-600">Cargando pedidos...</p>
+          <p className="text-gray-600">Cargando pedidos…</p>
         </div>
       </main>
     );
@@ -201,7 +201,7 @@ export default function PedidosPage() {
 
   if (error) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-6xl">
           <h1 className="text-3xl font-bold">Mis pedidos</h1>
 
@@ -211,7 +211,7 @@ export default function PedidosPage() {
 
           <button
             onClick={cargarPedidos}
-            className="mt-5 rounded-lg bg-black px-5 py-3 font-semibold text-white"
+            className="mt-5 rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
           >
             Reintentar
           </button>
@@ -225,7 +225,7 @@ export default function PedidosPage() {
   // ==========================================
 
   return (
-    <main className="min-h-screen bg-[#eef3f8] p-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-6xl">
 
         {/* ====================================
@@ -235,7 +235,7 @@ export default function PedidosPage() {
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-bold uppercase tracking-widest text-gray-500">
-              RAPEL • TANDIL
+              R.A.P.E.L · Tandil
             </p>
 
             <h1 className="mt-2 text-3xl font-bold text-gray-900">
@@ -257,7 +257,7 @@ export default function PedidosPage() {
 
             <Link
               href="/carrito"
-              className="rounded-lg bg-black px-5 py-2 font-semibold text-white hover:bg-gray-800"
+              className="rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
             >
               Mi carrito
             </Link>
@@ -275,12 +275,12 @@ export default function PedidosPage() {
             </h2>
 
             <p className="mt-3 text-gray-600">
-              Cuando realices una compra, aparecerá aquí.
+              Cuando realices una compra, aparecerá acá.
             </p>
 
             <Link
               href="/productos"
-              className="mt-6 inline-block rounded-lg bg-black px-6 py-3 font-semibold text-white"
+              className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
             >
               Ver productos
             </Link>
@@ -449,7 +449,7 @@ export default function PedidosPage() {
                 <div className="mt-5 border-t pt-5">
                   <Link
                     href={`/pedidos/${pedido._id}`}
-                    className="inline-block rounded-lg bg-black px-5 py-3 font-semibold text-white transition hover:bg-gray-800"
+                    className="inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white transition hover:bg-[#1f3a7d]"
                   >
                     Ver detalle del pedido →
                   </Link>

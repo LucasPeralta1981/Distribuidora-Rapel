@@ -37,7 +37,7 @@ export default function AdminPedidosPage() {
 
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        if (!Array.isArray(data)) throw new Error("El servidor devolvió un formato de pedidos inesperado.");
+        if (!Array.isArray(data)) throw new Error("El servidor devolvió los pedidos en un formato inesperado.");
         setPedidos(data);
       } else {
         throw new Error(data.detail || "No se pudieron cargar los pedidos.");
@@ -181,39 +181,11 @@ export default function AdminPedidosPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-6">
+    <div className="min-h-screen bg-[#f5f7fa] p-4 sm:p-6">
       <div className="max-w-7xl mx-auto">
         {/* Encabezado */}
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Gestión de pedidos - RAPEL</h1>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => router.push("/admin/dashboard")}
-              className="bg-blue-700 text-white px-4 py-2 rounded-lg hover:bg-blue-800 font-semibold transition"
-            >
-              Resumen
-            </button>
-            <button 
-              onClick={() => router.push("/admin/cargar-producto")}
-              className="bg-[#28499a] text-white px-4 py-2 rounded-lg hover:bg-[#1b3474] font-semibold transition"
-            >
-              ➕ Cargar o importar productos
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push("/admin/ofertas")}
-              className="bg-[#168fb7] text-white px-4 py-2 rounded-lg hover:bg-[#117697] font-semibold transition"
-            >
-              🏷️ Ofertas del inicio
-            </button>
-            <button 
-              onClick={() => router.push("/")} 
-              className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 font-semibold transition"
-            >
-              Volver al Inicio
-            </button>
-          </div>
+          <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Gestión de pedidos</h1>
         </div>
 
         <nav aria-label="Administración" className="mb-6 flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
@@ -247,7 +219,7 @@ export default function AdminPedidosPage() {
         {seccion === "pedidos" && <>
         {/* Filtros de Estado */}
         <div className="bg-white p-4 rounded-lg shadow mb-6">
-          <h2 className="text-lg font-semibold text-gray-700 mb-3">Filtrar por Estado:</h2>
+          <h2 className="text-lg font-semibold text-gray-700 mb-3">Filtrar por estado</h2>
           <div className="flex gap-2 flex-wrap">
             {[
               { id: "pendientes", label: "Pendientes" },
@@ -268,7 +240,7 @@ export default function AdminPedidosPage() {
                 }}
                 className={`px-4 py-2 rounded-lg font-medium transition ${
                   filtro === estado.id 
-                    ? "bg-black text-white shadow-md" 
+                    ? "bg-[#28499a] text-white shadow-sm" 
                     : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                 }`}
               >
@@ -281,7 +253,7 @@ export default function AdminPedidosPage() {
         {/* Lista de Pedidos */}
         {loading ? (
           <div className="bg-white p-8 rounded-lg shadow text-center">
-            <p className="text-gray-500 text-lg">Cargando pedidos...</p>
+            <p className="text-gray-500 text-lg">Cargando pedidos…</p>
           </div>
         ) : pedidos.length === 0 ? (
           <div className="bg-white p-8 rounded-lg shadow text-center">
@@ -303,7 +275,7 @@ export default function AdminPedidosPage() {
                       Total
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Estado Actual
+                      Estado actual
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Acciones
@@ -393,6 +365,18 @@ export default function AdminPedidosPage() {
                             Factura PDF
                           </button>
                         )}
+                        <a
+                          href={`/admin/presupuestos?pedido=${encodeURIComponent(pedido._id)}`}
+                          className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
+                        >
+                          Nota de pedido
+                        </a>
+                        <a
+                          href={`/pedidos/${encodeURIComponent(pedido._id)}`}
+                          className="inline-block text-slate-700 font-medium border border-slate-400 px-2 py-1 rounded hover:bg-slate-50 transition"
+                        >
+                          Ver detalle
+                        </a>
                         {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
                           <button 
                             type="button"
@@ -474,7 +458,7 @@ function PanelClientes() {
       {campo("password", "Contraseña temporal (12 caracteres o más)", "password", true, { minLength: 12, autoComplete: "new-password" })}
       {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
       <button disabled={cargando} className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Crear cuenta"}</button>
-      <p className="text-xs leading-5 text-slate-500">El registro público sigue creando cuentas particulares. Las cuentas B2B se abren desde aquí para que el equipo valide el CUIT.</p>
+      <p className="text-xs leading-5 text-slate-500">El registro público sigue creando cuentas particulares. Las cuentas B2B se abren desde acá para que el equipo valide el CUIT.</p>
     </form>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 p-5"><h2 className="font-bold text-slate-900">Clientes registrados</h2><p className="mt-1 text-sm text-slate-500">{clientes.length} cuenta(s)</p></div>
@@ -547,7 +531,7 @@ function PanelEnvios() {
       const valor = Number(monto);
       if (!Number.isFinite(valor) || valor < 0) throw new Error("Ingresá una tarifa válida, igual o mayor que cero.");
       await solicitudAdmin("/envios/tarifa", { method: "PUT", body: JSON.stringify({ monto: valor, activa }) });
-      setConfigurada(true); setMensaje(activa ? "Tarifa guardada. Ya aparece en el checkout y se suma al pedido." : "Tarifa guardada y desactivada. El checkout sólo ofrecerá retiro.");
+      setConfigurada(true); setMensaje(activa ? "Tarifa guardada. Ya aparece en el checkout y se suma al pedido." : "Tarifa guardada y desactivada. El checkout solo ofrecerá retiro.");
     } catch (error) { setMensaje(error.message); }
     finally { setCargando(false); }
   };
@@ -645,7 +629,7 @@ function PanelCompras() {
         <textarea value={lineas} onChange={(e) => setLineas(e.target.value)} rows={8} placeholder={"EMYH1350 10 6097.65\nEHGT979K 5"} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
       </label>
       {mensaje && <p role={mensaje.tipo === "error" ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${mensaje.tipo === "error" ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"}`}>{mensaje.texto}</p>}
-      <button type="submit" disabled={cargando} className="w-full rounded-lg bg-[#173274] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Cargando..." : "Sumar al stock"}</button>
+      <button type="submit" disabled={cargando} className="w-full rounded-lg bg-[#173274] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Cargando…" : "Sumar al stock"}</button>
     </form>
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
       <h2 className="border-b border-slate-100 px-5 py-4 text-lg font-bold text-slate-900">Últimas compras</h2>

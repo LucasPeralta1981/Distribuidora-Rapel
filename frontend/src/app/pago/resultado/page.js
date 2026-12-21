@@ -23,7 +23,7 @@ async function obtenerPedido(pedidoId, signal) {
 
 export default function ResultadoPagoPage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-[#eef3f8] p-8"><p>Consultando el estado del pago...</p></main>}>
+    <Suspense fallback={<main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6"><p>Consultando el estado del pago...</p></main>}>
       <ResultadoPagoContenido />
     </Suspense>
   );
@@ -92,11 +92,11 @@ function ResultadoPagoContenido() {
 
   if (!pedidoId) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold">No encontramos el pedido</h1>
           <p className="mt-3 text-gray-600">El enlace de resultado no incluye el identificador del pedido.</p>
-          <Link href="/pedidos" className="mt-6 inline-block rounded-lg bg-black px-5 py-3 font-semibold text-white">
+          <Link href="/pedidos" className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white">
             Ver mis pedidos
           </Link>
         </div>
@@ -106,7 +106,7 @@ function ResultadoPagoContenido() {
 
   if (cargando) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl">
           <p>Consultando el estado del pago...</p>
         </div>
@@ -116,7 +116,7 @@ function ResultadoPagoContenido() {
 
   if (error || !pedido) {
     return (
-      <main className="min-h-screen bg-[#eef3f8] p-8">
+      <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold">
             No pudimos mostrar el resultado del pago
@@ -126,7 +126,7 @@ function ResultadoPagoContenido() {
           </p>
           <button
             onClick={cargarPedido}
-            className="mt-6 rounded-lg bg-black px-5 py-3 font-semibold text-white hover:bg-gray-800"
+            className="mt-6 rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
           >
             Reintentar
           </button>
@@ -146,8 +146,8 @@ function ResultadoPagoContenido() {
   const descripcion = aprobado
     ? "Recibimos tu pago correctamente."
     : rechazado
-      ? "El pago no pudo ser aprobado. Podes intentar nuevamente desde tus pedidos."
-      : "Estamos esperando la confirmacion de Mercado Pago. Esta pantalla se actualizara automaticamente.";
+      ? "El pago no pudo ser aprobado. Podés intentar nuevamente desde tus pedidos."
+      : "Estamos esperando la confirmación de Mercado Pago. Esta pantalla se actualizará automáticamente.";
   const color = aprobado
     ? "bg-green-100 text-green-800"
     : rechazado
@@ -155,7 +155,7 @@ function ResultadoPagoContenido() {
       : "bg-orange-100 text-orange-800";
 
   return (
-    <main className="min-h-screen bg-[#eef3f8] p-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-3xl">
         <div className="rounded-2xl bg-white p-8 shadow-sm">
           <div className={`rounded-lg p-5 ${color}`}>
@@ -165,7 +165,7 @@ function ResultadoPagoContenido() {
 
           <div className="mt-6 space-y-5">
             <div>
-              <p className="text-sm text-gray-500">Numero de pedido</p>
+              <p className="text-sm text-gray-500">Número de pedido</p>
               <p className="break-all font-mono font-semibold">
                 {pedido._id || pedidoId}
               </p>
@@ -199,7 +199,7 @@ function ResultadoPagoContenido() {
             </button>
             <Link
               href="/productos"
-              className="rounded-lg bg-black px-5 py-3 text-center font-semibold text-white hover:bg-gray-800"
+              className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
             >
               Seguir comprando
             </Link>

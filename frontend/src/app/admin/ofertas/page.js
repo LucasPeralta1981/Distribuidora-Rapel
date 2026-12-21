@@ -332,7 +332,7 @@ export default function AdminOfertasPage() {
         {/* LISTADO */}
         <h2 className="mb-3 text-xl font-bold text-slate-900">Ofertas cargadas</h2>
         {cargando ? (
-          <p className="text-slate-500">Cargando ofertas...</p>
+          <p className="text-slate-500">Cargando ofertas…</p>
         ) : ofertas.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">Todavía no hay ofertas cargadas.</p>
         ) : (
