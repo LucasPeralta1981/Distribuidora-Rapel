@@ -72,9 +72,30 @@ def patron_flexible(texto: str) -> str:
     return "".join(partes)
 
 
+_SEPARADORES = r"[\s\-/._]*"
+_VISCOSIDAD = re.compile(r"\b(\d{1,2})\s*w\s*[-/._]?\s*(\d{1,3})\b")
+
+
 def palabras_busqueda(texto) -> list[str]:
     limpio = str(texto or "").strip()[:MAXIMO_TEXTO]
-    return [p for p in normalizar(limpio).split() if p][:MAXIMO_PALABRAS]
+    # "5w 30", "5W-30", "5w/30" -> "5w30" (una sola palabra)
+    unido = _VISCOSIDAD.sub(r"\1w\2", normalizar(limpio))
+    palabras = []
+    for p in unido.split():
+        p = p.strip("-/._")
+        if p:
+            palabras.append(p)
+    return palabras[:MAXIMO_PALABRAS]
+
+
+def patron_busqueda(palabra: str) -> str:
+    """Como patron_flexible, pero si la palabra mezcla letras y números
+    (5w30, 10w40, 6204zz, h4) tolera separadores entre caracteres, así
+    "5w30" encuentra "5W-30", "5W 30" o "5W/30" en cualquier lista."""
+    compacta = re.sub(r"[-/._]", "", palabra)
+    if not (re.search(r"\d", compacta) and re.search(r"[a-z]", compacta)) and compacta == palabra:
+        return patron_flexible(palabra)
+    return _SEPARADORES.join(patron_flexible(c) for c in compacta)
 
 
 # Muchos artículos de Impotools llegan sin marca: los códigos EMTOP empiezan
@@ -100,7 +121,7 @@ def filtro_marca(marca: str) -> dict:
 def filtro_busqueda(texto) -> list[dict]:
     condiciones = []
     for palabra in palabras_busqueda(texto):
-        patron = patron_flexible(palabra)
+        patron = patron_busqueda(palabra)
         opciones = [{campo: {"$regex": patron, "$options": "i"}} for campo in CAMPOS_BUSQUEDA]
         if len(palabra) >= 3 and palabra in "emtop":
             opciones.append(FILTRO_EMTOP_INFERIDA)
