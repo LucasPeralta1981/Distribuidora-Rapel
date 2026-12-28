@@ -1,4 +1,5 @@
 import AdminNav from "../../components/AdminNav";
+import GuardiaSesionAdmin from "../../components/GuardiaSesionAdmin";
 
 export const metadata = {
   title: "Panel de administración",
@@ -8,6 +9,7 @@ export const metadata = {
 export default function AdminLayout({ children }) {
   return (
     <>
+      <GuardiaSesionAdmin />
       <AdminNav />
       {children}
     </>

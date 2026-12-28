@@ -1,11 +1,28 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authFetch } from "../../lib/api";
 import { avisarCambioDeSesion } from "../../lib/sesion";
 import BotonGoogle from "../../components/BotonGoogle";
 import { banderaActiva } from "../../lib/etapa1.mjs";
+import CampoPassword from "../../components/CampoPassword";
+import { CLAVE_AVISO_SESION, CLAVE_EMAIL_RECORDADO, MENSAJE_SESION_VENCIDA } from "../../lib/sesionToken.mjs";
+
+const sinSuscripcion = () => () => {};
+
+function leerEmailRecordado() {
+  try { return window.localStorage.getItem(CLAVE_EMAIL_RECORDADO) || ""; } catch { return ""; }
+}
+
+function leerSesionVencida() {
+  try {
+    if (new URLSearchParams(window.location.search).get("motivo") === "sesion-vencida") return true;
+    return window.sessionStorage.getItem(CLAVE_AVISO_SESION) === "1";
+  } catch {
+    return false;
+  }
+}
 
 // El enlace "Olvidé mi contraseña" aparece solo cuando el envío de emails está listo.
 const RECUPERACION_HABILITADA = banderaActiva(process.env.NEXT_PUBLIC_RECUPERACION_PASSWORD);
@@ -13,18 +30,20 @@ const RECUPERACION_HABILITADA = banderaActiva(process.env.NEXT_PUBLIC_RECUPERACI
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  // "Recordarme": se guarda solo el email (nunca la contraseña) en este navegador.
+  const emailRecordado = useSyncExternalStore(sinSuscripcion, leerEmailRecordado, () => "");
+  const sesionVencida = useSyncExternalStore(sinSuscripcion, leerSesionVencida, () => false);
+  const [emailEditado, setEmail] = useState(null);
+  const email = emailEditado ?? emailRecordado;
+  const [recordarEditado, setRecordar] = useState(null);
+  const recordar = recordarEditado ?? Boolean(emailRecordado);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [mostrarInicializacion, setMostrarInicializacion] = useState(false);
-  const [estadoInicial, setEstadoInicial] = useState("");
   const [requiereCambio, setRequiereCambio] = useState(false);
   const [passwordActual, setPasswordActual] = useState("");
   const [passwordNueva, setPasswordNueva] = useState("");
   const [confirmarPassword, setConfirmarPassword] = useState("");
-  const [adminInicial, setAdminInicial] = useState({ nombre: "", email: "", telefono: "", password: "", token: "" });
-  const [guardandoAdmin, setGuardandoAdmin] = useState(false);
   const router = useRouter();
 
   const guardarSesion = (data) => {
@@ -42,6 +61,7 @@ export default function LoginPage() {
     localStorage.setItem("userCustomerType", usuario.tipo || "B2C");
     localStorage.setItem("userEmail", usuario.email);
     localStorage.setItem("userName", usuario.nombre || "");
+    try { sessionStorage.removeItem(CLAVE_AVISO_SESION); } catch { /* sin sessionStorage */ }
     avisarCambioDeSesion();
     return usuario;
   };
@@ -79,6 +99,8 @@ export default function LoginPage() {
       }
 
       const usuario = guardarSesion(data);
+      if (recordar) localStorage.setItem(CLAVE_EMAIL_RECORDADO, email.trim().toLowerCase());
+      else localStorage.removeItem(CLAVE_EMAIL_RECORDADO);
 
       if (usuario.debe_cambiar_password) {
         setPasswordActual(password);
@@ -92,46 +114,6 @@ export default function LoginPage() {
       setError(err.message);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const mostrarFormularioInicial = async () => {
-    setError("");
-    setEstadoInicial("");
-    try {
-      const respuesta = await fetch(`${API_URL}/auth/estado-inicial`);
-      const datos = await respuesta.json().catch(() => ({}));
-      if (!respuesta.ok) throw new Error(datos.detail || "No se pudo consultar la configuración.");
-      if (!datos.requiere_configuracion) {
-        setMostrarInicializacion(false);
-        setEstadoInicial("La cuenta inicial ya fue creada. Iniciá sesión con sus datos.");
-        return;
-      }
-      setMostrarInicializacion(true);
-    } catch (err) {
-      setError(err.message || "No se pudo consultar la configuración inicial.");
-    }
-  };
-
-  const handleInicializarAdmin = async (e) => {
-    e.preventDefault();
-    setError("");
-    setGuardandoAdmin(true);
-    try {
-      const respuesta = await fetch(`${API_URL}/auth/inicializar-admin`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(adminInicial),
-      });
-      const datos = await respuesta.json().catch(() => ({}));
-      if (!respuesta.ok) throw new Error(datos.detail || "No se pudo crear el administrador.");
-      setMostrarInicializacion(false);
-      setEstadoInicial("Administrador creado. Ya podés ingresar con el email y la contraseña elegidos.");
-      setAdminInicial({ nombre: "", email: "", telefono: "", password: "", token: "" });
-    } catch (err) {
-      setError(err.message || "No se pudo crear la cuenta administrativa.");
-    } finally {
-      setGuardandoAdmin(false);
     }
   };
 
@@ -165,8 +147,8 @@ export default function LoginPage() {
           <p className="mt-2 text-sm text-slate-600">Esta cuenta se creó con una clave temporal. Antes de continuar, reemplazala por una contraseña propia de al menos 12 caracteres.</p>
           {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
           <form onSubmit={handleCambiarPassword} className="mt-5 space-y-4">
-            <label className="block text-sm font-medium text-slate-700">Nueva contraseña<input required minLength={12} autoComplete="new-password" type="password" value={passwordNueva} onChange={(e) => setPasswordNueva(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
-            <label className="block text-sm font-medium text-slate-700">Repetir contraseña<input required minLength={12} autoComplete="new-password" type="password" value={confirmarPassword} onChange={(e) => setConfirmarPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+            <div><label htmlFor="password-nueva" className="block text-sm font-medium text-slate-700">Nueva contraseña</label><CampoPassword id="password-nueva" required minLength={12} autoComplete="new-password" value={passwordNueva} onChange={(e) => setPasswordNueva(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
+            <div><label htmlFor="password-repetir" className="block text-sm font-medium text-slate-700">Repetir contraseña</label><CampoPassword id="password-repetir" required minLength={12} autoComplete="new-password" value={confirmarPassword} onChange={(e) => setConfirmarPassword(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
             <button className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white hover:bg-[#1b3474]">Guardar y continuar</button>
           </form>
         </section>
@@ -183,6 +165,10 @@ export default function LoginPage() {
         <h1 id="titulo-login" className="mb-6 text-center text-2xl font-bold text-gray-900">
           Iniciar sesión
         </h1>
+
+        {sesionVencida && !error && (
+          <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900">{MENSAJE_SESION_VENCIDA}</p>
+        )}
 
         {error && (
           <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4">
@@ -213,9 +199,8 @@ export default function LoginPage() {
             <label htmlFor="password" className="mb-1 block text-sm font-medium text-gray-700">
               Contraseña
             </label>
-            <input
+            <CampoPassword
               id="password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -224,6 +209,16 @@ export default function LoginPage() {
               placeholder="••••••••"
             />
           </div>
+
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-gray-700">
+            <input
+              type="checkbox"
+              checked={recordar}
+              onChange={(e) => setRecordar(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 accent-[#28499a]"
+            />
+            Recordarme (guarda solo tu email en este dispositivo)
+          </label>
 
           <button
             type="submit"
@@ -257,35 +252,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {estadoInicial && <p role="status" className="mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{estadoInicial}</p>}
-
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          {!mostrarInicializacion ? (
-            <button type="button" onClick={mostrarFormularioInicial} className="w-full text-sm font-semibold text-[#28499a] underline decoration-dotted underline-offset-4">¿Es el primer ingreso del administrador?</button>
-          ) : (
-            <section className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 text-left">
-              <h2 className="font-bold text-[#173274]">Crear la primera cuenta administradora</h2>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Solo funciona una vez. El servidor debe tener configurada la llave ADMIN_BOOTSTRAP_TOKEN; pegala acá sin compartirla por el chat.</p>
-              <form onSubmit={handleInicializarAdmin} className="mt-4 space-y-3">
-                {[
-                  ["nombre", "Nombre", "text"],
-                  ["email", "Email", "email"],
-                  ["telefono", "Teléfono", "tel"],
-                  ["password", "Contraseña (mínimo 12 caracteres)", "password"],
-                  ["token", "Llave inicial del servidor", "password"],
-                ].map(([campo, etiqueta, tipo]) => (
-                  <label key={campo} className="block text-xs font-semibold text-slate-700">{etiqueta}
-                    <input required minLength={campo === "password" ? 12 : campo === "token" ? 32 : undefined} type={tipo} value={adminInicial[campo]} onChange={(e) => setAdminInicial((anterior) => ({ ...anterior, [campo]: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-                  </label>
-                ))}
-                <div className="flex gap-2 pt-1">
-                  <button disabled={guardandoAdmin} className="flex-1 rounded-lg bg-[#28499a] px-3 py-2 text-sm font-semibold text-white disabled:bg-slate-400">{guardandoAdmin ? "Creando…" : "Crear administrador"}</button>
-                  <button type="button" onClick={() => setMostrarInicializacion(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Cancelar</button>
-                </div>
-              </form>
-            </section>
-          )}
-        </div>
       </section>
     </main>
   );

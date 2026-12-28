@@ -3,6 +3,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { API_URL } from "../../lib/api";
+import CampoPassword from "../../components/CampoPassword";
 
 export default function RestablecerPasswordPage() {
   return (
@@ -67,14 +68,14 @@ function Restablecer() {
                 {error} {error.includes("venció") && <Link href="/olvide-password" className="font-semibold underline">Pedir otro enlace</Link>}
               </p>
             )}
-            <label className="block text-sm font-medium text-gray-700">
-              Nueva contraseña (mínimo 12 caracteres)
-              <input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            </label>
-            <label className="block text-sm font-medium text-gray-700">
-              Repetir contraseña
-              <input type="password" required minLength={12} maxLength={128} autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            </label>
+            <div>
+              <label htmlFor="password-nueva" className="block text-sm font-medium text-gray-700">Nueva contraseña (mínimo 12 caracteres)</label>
+              <CampoPassword id="password-nueva" required minLength={12} maxLength={128} autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </div>
+            <div>
+              <label htmlFor="password-repetir" className="block text-sm font-medium text-gray-700">Repetir contraseña</label>
+              <CampoPassword id="password-repetir" required minLength={12} maxLength={128} autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
+            </div>
             <button disabled={guardando} className="w-full rounded-lg bg-[#28499a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f3a7d] disabled:bg-gray-400">
               {guardando ? "Guardando…" : "Guardar contraseña"}
             </button>

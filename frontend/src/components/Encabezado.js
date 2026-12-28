@@ -6,6 +6,8 @@ import { Suspense, useState } from "react";
 import { CATEGORIAS } from "../lib/categorias";
 import { cerrarSesion, useSesion } from "../lib/sesion";
 import { IconoCarrito, IconoLupa, IconoPedidos, IconoUsuario } from "./Iconos";
+import { useUnidadesCarrito } from "../lib/contadorCarrito";
+import { textoGlobito } from "../lib/sesionToken.mjs";
 
 export default function Encabezado() {
   const pathname = usePathname() || "";
@@ -20,6 +22,8 @@ export default function Encabezado() {
 function EncabezadoTienda({ pathname }) {
   const usuario = useSesion();
   const esAdmin = String(usuario?.role || "").toUpperCase() === "ADMIN";
+  const unidadesCarrito = useUnidadesCarrito(usuario?.email || "");
+  const globito = textoGlobito(unidadesCarrito);
   const parametros = useSearchParams();
   const categoriaActual = pathname === "/productos" ? parametros.get("categoria") || "" : null;
 
@@ -53,8 +57,15 @@ function EncabezadoTienda({ pathname }) {
               <span>Ingresar</span>
             </Link>
           )}
-          <Link href="/carrito" className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100" aria-label="Ver carrito">
-            <IconoCarrito className="h-5 w-5" />
+          <Link href="/carrito" className="relative flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100" aria-label={globito ? `Ver carrito, ${unidadesCarrito} ${unidadesCarrito === 1 ? "artículo" : "artículos"}` : "Ver carrito"}>
+            <span className="relative inline-flex">
+              <IconoCarrito className="h-5 w-5" />
+              {globito && (
+                <span aria-hidden="true" className="absolute -right-2.5 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e1251b] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white">
+                  {globito}
+                </span>
+              )}
+            </span>
             <span className="hidden sm:inline">Carrito</span>
           </Link>
         </nav>

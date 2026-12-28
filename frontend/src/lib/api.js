@@ -1,3 +1,5 @@
+import { tokenVencido } from "./sesionToken.mjs";
+
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -9,7 +11,9 @@ export function getCurrentUser() {
   const token = window.localStorage.getItem("token");
   const email = window.localStorage.getItem("userEmail");
 
-  if (!token || !email) {
+  // Un token vencido cuenta como "sin sesión": así no se muestra al usuario
+  // como logueado con una credencial que el servidor ya rechaza.
+  if (!token || !email || tokenVencido(token)) {
     return null;
   }
 

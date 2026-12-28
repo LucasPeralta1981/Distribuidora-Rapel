@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rutaFacturaPedido } from "../../../lib/etapa1.mjs";
 import { motivoValido } from "../../../lib/etapa4.mjs";
+import CampoPassword from "../../../components/CampoPassword";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -442,7 +443,9 @@ function PanelClientes() {
     finally { setCargando(false); }
   };
 
-  const campo = (key, label, type = "text", required = false, extra = {}) => (
+  const campo = (key, label, type = "text", required = false, extra = {}) => type === "password" ? (
+    <div key={key}><label htmlFor={`cliente-${key}`} className="block text-sm font-medium text-slate-700">{label}{required && " *"}</label><CampoPassword id={`cliente-${key}`} required={required} value={formulario[key]} onChange={(e) => setFormulario((actual) => ({ ...actual, [key]: e.target.value }))} contenedorClassName="mt-1" className="w-full rounded-lg border border-slate-300 px-3 py-2" {...extra} /></div>
+  ) : (
     <label key={key} className="block text-sm font-medium text-slate-700">{label}{required && " *"}<input required={required} type={type} value={formulario[key]} onChange={(e) => setFormulario((actual) => ({ ...actual, [key]: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" {...extra} /></label>
   );
 

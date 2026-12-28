@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import { enlaceWhatsApp, mensajeCarrito } from "../../lib/whatsapp";
+import { avisarCambioCarrito } from "../../lib/contadorCarrito";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -46,6 +47,11 @@ export default function CarritoPage() {
   );
   const usuario = sesion ? JSON.parse(sesion) : null;
   const clienteEmail = usuario?.email || "";
+
+  // Mantiene al día el globito del carrito en el encabezado.
+  useEffect(() => {
+    if (carrito) avisarCambioCarrito(carrito);
+  }, [carrito]);
 
   // ==========================================
   // CARGAR CARRITO

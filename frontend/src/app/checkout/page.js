@@ -6,6 +6,7 @@ import { desgloseIvaIncluido } from "../../lib/etapa1.mjs";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import { codigoError, medioInicial, nombreMedio, textoError } from "../../lib/etapa4.mjs";
 import PagoTransferencia from "../../components/PagoTransferencia";
+import { avisarCambioCarrito } from "../../lib/contadorCarrito";
 
 // Si el backend todavía no tiene la Etapa 4, se ofrece lo de siempre.
 const METODOS_LEGADOS = [
@@ -236,6 +237,7 @@ export default function CheckoutPage() {
       }
 
       setPedidoCreado(datos);
+      avisarCambioCarrito();
 
       if (medioPago === "MERCADOPAGO") {
         const checkoutUrl = await solicitarCheckoutUrl(datos.pedido_id);

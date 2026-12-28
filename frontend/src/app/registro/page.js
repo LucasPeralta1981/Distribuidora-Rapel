@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import CampoPassword from "../../components/CampoPassword";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -157,9 +158,8 @@ export default function RegistroPage() {
             <label htmlFor="password" className="mb-1 block text-sm font-medium text-gray-700">
               Contraseña <span className="text-red-500">*</span>
             </label>
-            <input
+            <CampoPassword
               id="password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

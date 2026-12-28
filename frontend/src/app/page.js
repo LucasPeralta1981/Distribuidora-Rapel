@@ -118,7 +118,7 @@ export default function Home() {
           bajada="Encontrá rápido lo que necesitás."
           accion={<Link href="/productos" className="text-sm font-semibold text-[#28499a] hover:underline">Ver todo</Link>}
         />
-        <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+        <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-7">
           {CATEGORIAS.map((categoria) => (
             <li key={categoria.nombre}>
               <Link
@@ -130,7 +130,7 @@ export default function Home() {
                     src={categoria.imagen}
                     alt=""
                     fill
-                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 15vw"
                     className="object-contain p-3 transition duration-300 group-hover:scale-105"
                   />
                 </span>
