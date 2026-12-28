@@ -95,10 +95,13 @@ def calcular_cambio(producto: dict, *, precio_base=None, coeficiente=None,
 def filtro_masivo(*, categoria=None, marca=None, tipo=None, proveedor=None, texto=None,
                   codigos=None) -> dict:
     filtro: dict = {"activo": True}
-    exactos = {"categoria": categoria, "marca": marca, "tipo": tipo, "proveedor": proveedor}
+    exactos = {"categoria": categoria, "marca": marca, "proveedor": proveedor}
     for campo, valor in exactos.items():
         if valor is not None and str(valor).strip() != "":
             filtro[campo] = str(valor).strip()
+    if tipo is not None and str(tipo).strip() != "":
+        # Rubro/tipo sin distinguir mayúsculas (FRENOS = Frenos), igual que el listado.
+        filtro["tipo"] = {"$regex": "^" + re.escape(str(tipo).strip()) + "$", "$options": "i"}
     if texto and texto.strip():
         filtro["nombre"] = {"$regex": re.escape(texto.strip()), "$options": "i"}
     if codigos:

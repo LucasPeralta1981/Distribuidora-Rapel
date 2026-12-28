@@ -168,6 +168,7 @@ export const POR_PAGINA_ADMIN = 50;
 export const FILTROS_ADMIN_VACIOS = Object.freeze({
   buscar: "",
   categoria: "",
+  subcategoria: "",
   marca: "",
   proveedor: "",
   estado: "activos",
@@ -177,7 +178,7 @@ export const FILTROS_ADMIN_VACIOS = Object.freeze({
 
 export function rutaListadoAdmin(filtros, { pagina = 1, limite = POR_PAGINA_ADMIN, facetas = true, orden = "codigo" } = {}) {
   const query = new URLSearchParams();
-  for (const clave of ["buscar", "categoria", "marca", "proveedor", "venta"]) {
+  for (const clave of ["buscar", "categoria", "subcategoria", "marca", "proveedor", "venta"]) {
     const valor = String(filtros?.[clave] ?? "").trim();
     if (valor) query.set(clave, valor);
   }

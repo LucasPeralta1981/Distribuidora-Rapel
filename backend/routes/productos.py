@@ -1,4 +1,5 @@
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -12,7 +13,7 @@ from services.margen_service import (
     filtro_masivo,
     validar_coeficiente,
 )
-from services import catalogo_service
+from services import auditoria_service, catalogo_service
 from services.precio_service import producto_para_usuario
 from services.security_service import obtener_usuario_opcional, verificar_admin
 
@@ -76,6 +77,37 @@ class CambioPrecioMasivo(BaseModel):
 
 
 MAXIMO_VISTA_PREVIA = 200
+
+
+class CambioEstadoMasivo(BaseModel):
+    """Habilitar/deshabilitar la venta o mostrar/ocultar en la tienda por filtro."""
+    categoria: str | None = Field(default=None, max_length=120)
+    # Rubro = subcategoría (en la base se guarda en ``tipo``; ej.: FRENOS en Repuestos).
+    rubro: str | None = Field(default=None, max_length=120)
+    subcategoria: str | None = Field(default=None, max_length=120)
+    tipo: str | None = Field(default=None, max_length=120)
+    marca: str | None = Field(default=None, max_length=120)
+    proveedor: str | None = Field(default=None, max_length=120)
+    texto: str | None = Field(default=None, max_length=200)
+    codigos: list[str] | None = Field(default=None, max_length=5000)
+    accion: Literal["habilitar_venta", "solo_consulta", "mostrar", "ocultar"]
+    # Para habilitar/solo consulta: sobre qué productos (mostrar = inactivos, ocultar = activos).
+    estado: Literal["activos", "inactivos", "todos"] = "activos"
+    motivo: str | None = Field(default=None, max_length=500)
+    dry_run: bool = True
+
+
+# Aceites (Lubricantes) y neumáticos nunca se venden por carrito: el cambio
+# masivo los saltea al habilitar la venta (se pueden ocultar o pasar a consulta).
+CATEGORIAS_SIEMPRE_CONSULTA = ("Lubricantes", "Aceites", "Neumáticos", "Neumaticos")
+MAXIMO_MUESTRA_ESTADO = 50
+MOTIVO_MINIMO = 5
+_ACCIONES_ESTADO = {
+    "habilitar_venta": "Habilitar para la venta",
+    "solo_consulta": "Pasar a sólo consulta",
+    "mostrar": "Mostrar en la tienda",
+    "ocultar": "Ocultar de la tienda",
+}
 
 
 def _coeficiente_pedido(coeficiente, porcentaje, obligatorio: bool):
@@ -197,18 +229,34 @@ def sugerencias_productos_admin(
 
 @router.get("/admin/opciones")
 def opciones_productos_admin(
+    categoria: str | None = Query(default=None, max_length=120),
+    estado: str = Query(default="activos", pattern="^(activos|inactivos|todos)$"),
+    solo: str | None = Query(default=None, pattern="^rubros$"),
     _: dict = Depends(verificar_admin)
 ):
     """Valores para los selectores del panel (rubros, marcas, proveedores, tipos)
-    de los productos activos, sin descargar el catálogo."""
-    filtro = {"activo": True}
-    return {
-        campo: [g["valor"] for g in catalogo_service.contar_por(db.productos, filtro, origen)]
-        for campo, origen in (
-            ("categorias", "categoria"), ("marcas", "marca"),
-            ("proveedores", "proveedor"), ("tipos", "tipo"),
+    sin descargar el catálogo.
+
+    - ``categorias``/``marcas``/``proveedores``/``tipos``: listas de textos (como antes).
+    - ``conteos.categorias``: cada categoría con su cantidad.
+    - ``rubros``: con ``categoria``, sus rubros/subcategorías (campo ``tipo``) con
+      cantidad, ej. Repuestos → FRENOS (3.876). ``solo=rubros`` devuelve sólo eso.
+    """
+    base = catalogo_service.armar_filtro({"estado": estado}, admin=True)
+    rubros = []
+    if categoria and categoria.strip():
+        rubros = catalogo_service.contar_por(
+            db.productos, catalogo_service.armar_filtro({"estado": estado, "categoria": categoria}, admin=True), "tipo"
         )
-    }
+    if solo == "rubros":
+        return {"categoria": (categoria or "").strip(), "rubros": rubros}
+    conteo_categorias = catalogo_service.contar_por(db.productos, base, "categoria")
+    respuesta = {"categorias": [g["valor"] for g in conteo_categorias]}
+    for campo, origen in (("marcas", "marca"), ("proveedores", "proveedor"), ("tipos", "tipo")):
+        respuesta[campo] = [g["valor"] for g in catalogo_service.contar_por(db.productos, base, origen)]
+    respuesta["conteos"] = {"categorias": conteo_categorias}
+    respuesta["rubros"] = rubros
+    return respuesta
 
 
 # =====================================
@@ -537,6 +585,140 @@ def cambiar_precios_masivo(
         "bajan": sum(1 for c in cambios if (c["precio_actual"] or 0) > c["precio_nuevo"]),
         "vista_previa": cambios[:MAXIMO_VISTA_PREVIA],
     }
+
+
+def _filtro_categorias_consulta() -> dict:
+    """Productos de las categorías que nunca se venden por carrito (con variantes de
+    mayúsculas/acentos, sin regex para poder usar el índice de categoría)."""
+    variantes = set()
+    for nombre in CATEGORIAS_SIEMPRE_CONSULTA:
+        variantes.update({nombre, nombre.upper(), nombre.lower()})
+    return {"categoria": {"$in": sorted(variantes)}}
+
+
+def filtro_estado_masivo(datos: CambioEstadoMasivo) -> tuple[dict, dict]:
+    """Devuelve (filtro de los productos elegidos, filtro de los que cambian).
+
+    Usa los mismos criterios que el listado del panel (categoría exacta, rubro y
+    proveedor sin distinguir mayúsculas/acentos, marca con EMTOP inferida y texto
+    por palabras), así la vista previa coincide con lo que se ve en la tabla.
+    """
+    rubro = datos.rubro or datos.subcategoria or datos.tipo
+    criterios = {
+        "categoria": datos.categoria, "subcategoria": rubro, "marca": datos.marca,
+        "proveedor": datos.proveedor, "buscar": datos.texto,
+    }
+    codigos = [str(c).strip() for c in (datos.codigos or []) if str(c).strip()]
+    if not any(str(v or "").strip() for v in criterios.values()) and not codigos:
+        raise HTTPException(
+            status_code=400,
+            detail="Elegí al menos un filtro (categoría, rubro, marca, proveedor, texto o códigos).",
+        )
+    if datos.accion == "mostrar":
+        estado = "inactivos"
+    elif datos.accion == "ocultar":
+        estado = "activos"
+    else:
+        estado = datos.estado
+    parametros = {clave: valor for clave, valor in criterios.items() if str(valor or "").strip()}
+    parametros["estado"] = estado
+    condiciones = [catalogo_service.armar_filtro(parametros, admin=True)]
+    if codigos:
+        condiciones.append({"codigo": {"$in": codigos}})
+    # Nunca tocar los artículos basura ("string" / sin categoría).
+    condiciones.append({"categoria": {"$nin": catalogo_service.CATEGORIAS_INVALIDAS}})
+    elegidos = {"$and": [c for c in condiciones if c]}
+
+    if datos.accion == "habilitar_venta":
+        cambia = {"$or": [{"venta_habilitada": False}, {"solo_consulta": True}]}
+    elif datos.accion == "solo_consulta":
+        cambia = {"$or": [{"venta_habilitada": {"$ne": False}}, {"solo_consulta": {"$ne": True}}]}
+    elif datos.accion == "mostrar":
+        cambia = {"activo": {"$ne": True}}
+    else:
+        cambia = {"activo": True}
+    return elegidos, {"$and": [elegidos, cambia]}
+
+
+@router.post("/estado-masivo")
+def cambiar_estado_masivo(
+    datos: CambioEstadoMasivo,
+    usuario: dict = Depends(verificar_admin)
+):
+    """Habilita la venta / pasa a sólo consulta, o muestra / oculta en la tienda,
+    todos los productos del filtro (ej.: Repuestos → FRENOS → marca FREMEC).
+
+    Con ``dry_run`` (por defecto) devuelve cuántos cambian y una muestra. Al
+    aplicar exige ``motivo`` (queda en Auditoría) y usa ``update_many``.
+    Aceites (Lubricantes) y neumáticos no se habilitan para el carrito: se saltean.
+    """
+    elegidos, cambian = filtro_estado_masivo(datos)
+    excluidos = 0
+    if datos.accion == "habilitar_venta":
+        excluidos = db.productos.count_documents({"$and": [cambian, _filtro_categorias_consulta()]})
+        cambian = {"$and": [cambian, {"categoria": {"$nin": _filtro_categorias_consulta()["categoria"]["$in"]}}]}
+
+    coinciden = db.productos.count_documents(elegidos)
+    afectados = db.productos.count_documents(cambian)
+    proyeccion = {
+        "_id": 0, "codigo": 1, "nombre": 1, "categoria": 1, "tipo": 1, "marca": 1,
+        "proveedor": 1, "activo": 1, "venta_habilitada": 1, "solo_consulta": 1,
+    }
+    muestra = list(
+        db.productos.find(cambian, proyeccion).sort([("codigo", 1)]).limit(MAXIMO_MUESTRA_ESTADO)
+    )
+    respuesta = {
+        "ok": True,
+        "dry_run": datos.dry_run,
+        "accion": datos.accion,
+        "descripcion": _ACCIONES_ESTADO[datos.accion],
+        "coinciden": coinciden,
+        "afectados": afectados,
+        "ya_estaban": max(0, coinciden - afectados - excluidos),
+        "omitidos_solo_consulta": excluidos,
+        "aviso_solo_consulta": (
+            f"{excluidos} aceites/neumáticos no se habilitan: siempre son sólo de consulta."
+            if excluidos else ""
+        ),
+        "vista_previa": [{k: v for k, v in p.items() if k != "_id"} for p in muestra],
+    }
+    if datos.dry_run:
+        return respuesta
+
+    motivo = (datos.motivo or "").strip()
+    if len(motivo) < MOTIVO_MINIMO:
+        raise HTTPException(
+            status_code=400,
+            detail="Indicá el motivo del cambio masivo (mínimo 5 caracteres). Queda registrado en Auditoría.",
+        )
+    if datos.accion == "habilitar_venta":
+        cambios = {"venta_habilitada": True, "solo_consulta": False}
+    elif datos.accion == "solo_consulta":
+        cambios = {"venta_habilitada": False, "solo_consulta": True}
+    else:
+        cambios = {"activo": datos.accion == "mostrar"}
+    resultado = db.productos.update_many(cambian, {"$set": cambios})
+    modificados = getattr(resultado, "modified_count", afectados)
+    filtros_usados = {
+        clave: valor for clave, valor in {
+            "categoria": datos.categoria, "rubro": datos.rubro or datos.subcategoria or datos.tipo,
+            "marca": datos.marca, "proveedor": datos.proveedor, "texto": datos.texto,
+            "estado": datos.estado if datos.accion in ("habilitar_venta", "solo_consulta") else None,
+            "codigos": len(datos.codigos or []) or None,
+        }.items() if valor not in (None, "")
+    }
+    auditoria_service.registrar(
+        db, usuario, "producto", f"masivo_{datos.accion}", "masivo",
+        None, cambios,
+        extra={
+            "filtros": filtros_usados, "modificados": modificados, "coinciden": coinciden,
+            "omitidos_solo_consulta": excluidos,
+            "codigos_muestra": [p.get("codigo") for p in muestra],
+        },
+        motivo=motivo, sensible=True,
+    )
+    respuesta.update({"modificados": modificados, "motivo": motivo})
+    return respuesta
 
 
 @router.post("/precios-migrar")

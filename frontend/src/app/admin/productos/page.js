@@ -7,6 +7,18 @@ import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../
 import { codigoVisible, marcaVisible } from "../../../lib/catalogo.mjs";
 import { FILTROS_ADMIN_VACIOS, rutaListadoAdmin, valoresFaceta } from "../../../lib/paginacion.mjs";
 import { calcularPrecio, coeficienteDesdePorcentaje, formatearPrecio } from "../../../lib/tienda.mjs";
+import {
+  ACCIONES_ESTADO,
+  confirmacionEstadoMasivo,
+  conteosCategorias,
+  cuerpoEstadoMasivo,
+  esCategoriaSoloConsulta,
+  etiquetaConCantidad,
+  resumenEstadoMasivo,
+  rubrosDesdeRespuesta,
+  rutaRubros,
+  validarEstadoMasivo,
+} from "../../../lib/estadoMasivo.mjs";
 
 const REDONDEOS = [
   ["peso", "Al peso"],
@@ -23,6 +35,31 @@ function coefDe(producto) {
   return Number(producto.coeficiente || 1);
 }
 
+// Rubros (subcategorías, ej. Repuestos → FRENOS) de una categoría, con cantidad.
+// ``rubros`` queda en null si el backend todavía no los conoce (hay que redesplegar).
+function useRubros(categoria, estado = "activos") {
+  const [estadoRubros, setEstadoRubros] = useState({ clave: "", rubros: null });
+  const nombre = String(categoria || "").trim();
+  const clave = nombre ? `${nombre}|${estado}` : "";
+  useEffect(() => {
+    if (!clave || !esAdminLocal()) return undefined;
+    let activo = true;
+    pedidoAdmin(rutaRubros(nombre, estado)).then((r) => {
+      if (activo) setEstadoRubros({ clave, rubros: r.ok ? rubrosDesdeRespuesta(r.datos) : null });
+    });
+    return () => {
+      activo = false;
+    };
+  }, [clave, nombre, estado]);
+  if (!clave) return { rubros: [], cargando: false };
+  if (estadoRubros.clave !== clave) return { rubros: [], cargando: true };
+  return { rubros: estadoRubros.rubros, cargando: false };
+}
+
+function opcionesCategoria(categorias, conteos) {
+  return categorias.map((c) => <option key={c} value={c}>{etiquetaConCantidad({ valor: c, cantidad: conteos?.[c] ?? null })}</option>);
+}
+
 export default function AdminProductosPage() {
   const router = useRouter();
   const [filtros, setFiltros] = useState(FILTROS_ADMIN_VACIOS);
@@ -30,7 +67,8 @@ export default function AdminProductosPage() {
   const [pagina, setPagina] = useState(1);
   const [recarga, setRecarga] = useState(0);
   const [resultado, setResultado] = useState(null);
-  const [opciones, setOpciones] = useState({ categorias: [], marcas: [], proveedores: [], tipos: [] });
+  const [opciones, setOpciones] = useState({ categorias: [], marcas: [], proveedores: [], tipos: [], conteos: {} });
+  const [subcategoriasFaceta, setSubcategoriasFaceta] = useState({ categoria: "", lista: [] });
   const [aviso, setAviso] = useState(null);
   const [editando, setEditando] = useState(null);
 
@@ -46,6 +84,9 @@ export default function AdminProductosPage() {
       if (!activo) return;
       if (r.ok && Array.isArray(r.datos?.items)) {
         setResultado({ clave, ...r.datos });
+        if (Array.isArray(r.datos?.facetas?.subcategorias)) {
+          setSubcategoriasFaceta({ categoria: filtros.categoria, lista: r.datos.facetas.subcategorias });
+        }
       } else {
         setResultado({ clave, items: [], total: 0, error: true });
         setAviso({
@@ -72,6 +113,7 @@ export default function AdminProductosPage() {
           marcas: valoresFaceta(r.datos.marcas),
           proveedores: valoresFaceta(r.datos.proveedores),
           tipos: valoresFaceta(r.datos.tipos),
+          conteos: conteosCategorias(r.datos),
         });
       }
     });
@@ -100,10 +142,15 @@ export default function AdminProductosPage() {
   const categorias = opciones.categorias.length ? opciones.categorias : valoresFaceta(facetas?.categorias);
   const marcas = opciones.marcas.length ? opciones.marcas : valoresFaceta(facetas?.marcas);
   const proveedores = opciones.proveedores.length ? opciones.proveedores : valoresFaceta(facetas?.proveedores);
+  const rubrosLista = useRubros(filtros.categoria, filtros.estado);
+  // Si el backend es viejo, los rubros salen de las facetas del listado (página 1).
+  const rubrosFiltro = rubrosLista.rubros
+    ?? (subcategoriasFaceta.categoria === filtros.categoria ? subcategoriasFaceta.lista : []);
 
   const cambiarFiltro = (campo) => (e) => {
     const valor = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setFiltros((f) => ({ ...f, [campo]: valor }));
+    // Al cambiar de categoría se limpia el rubro (depende de la categoría).
+    setFiltros((f) => ({ ...f, [campo]: valor, ...(campo === "categoria" ? { subcategoria: "" } : {}) }));
     setPagina(1);
   };
   const recargar = () => setRecarga((n) => n + 1);
@@ -139,9 +186,21 @@ export default function AdminProductosPage() {
 
       <PreciosMasivos
         categorias={categorias}
+        conteos={opciones.conteos}
         marcas={marcas}
         proveedores={proveedores}
         tipos={opciones.tipos}
+        onAplicado={(texto) => {
+          setAviso({ tipo: "exito", texto });
+          recargar();
+        }}
+      />
+
+      <EstadoMasivo
+        categorias={categorias}
+        conteos={opciones.conteos}
+        marcas={marcas}
+        proveedores={proveedores}
         onAplicado={(texto) => {
           setAviso({ tipo: "exito", texto });
           recargar();
@@ -161,7 +220,21 @@ export default function AdminProductosPage() {
           />
           <select value={filtros.categoria} onChange={cambiarFiltro("categoria")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Categoría">
             <option value="">Todas las categorías</option>
-            {categorias.map((c) => <option key={c}>{c}</option>)}
+            {opcionesCategoria(categorias, opciones.conteos)}
+          </select>
+          <select
+            value={filtros.subcategoria}
+            onChange={cambiarFiltro("subcategoria")}
+            disabled={!filtros.categoria || (!rubrosFiltro.length && !filtros.subcategoria)}
+            className="campo h-9 min-h-0 w-auto max-w-56 py-1 text-sm"
+            aria-label="Rubro"
+            title={filtros.categoria ? "Rubro dentro de la categoría" : "Elegí primero una categoría"}
+          >
+            <option value="">{!filtros.categoria ? "Rubro (elegí categoría)" : rubrosLista.cargando ? "Cargando rubros…" : "Todos los rubros"}</option>
+            {filtros.subcategoria && !rubrosFiltro.some((r) => r.valor === filtros.subcategoria) && (
+              <option value={filtros.subcategoria}>{filtros.subcategoria}</option>
+            )}
+            {rubrosFiltro.map((r) => <option key={r.valor} value={r.valor}>{etiquetaConCantidad(r)}</option>)}
           </select>
           <select value={filtros.marca} onChange={cambiarFiltro("marca")} className="campo h-9 min-h-0 w-auto max-w-44 py-1 text-sm" aria-label="Marca">
             <option value="">Todas las marcas</option>
@@ -269,7 +342,7 @@ export default function AdminProductosPage() {
 // ---------------------------------------------------------------------------
 // Precios masivos: filtro + coeficiente o porcentaje, con vista previa.
 // ---------------------------------------------------------------------------
-function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) {
+function PreciosMasivos({ categorias, conteos, marcas, proveedores, tipos, onAplicado }) {
   const [filtro, setFiltro] = useState({ categoria: "", marca: "", proveedor: "", tipo: "", texto: "" });
   const [modo, setModo] = useState("porcentaje");
   const [valor, setValor] = useState("");
@@ -293,7 +366,7 @@ function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) 
       return;
     }
     if (!Object.values(filtro).some((v) => v.trim())) {
-      setError("Elegí al menos un filtro: rubro, marca, proveedor, tipo o texto.");
+      setError("Elegí al menos un filtro: categoría, rubro, marca, proveedor o texto.");
       return;
     }
     if (!dryRun && !window.confirm(`Se van a actualizar ${previa?.afectados ?? "los"} precios. ¿Confirmás?`)) return;
@@ -314,15 +387,16 @@ function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) 
   }
 
   const cambiarFiltro = (clave) => (e) => {
-    setFiltro((f) => ({ ...f, [clave]: e.target.value }));
+    setFiltro((f) => ({ ...f, [clave]: e.target.value, ...(clave === "categoria" ? { tipo: "" } : {}) }));
     setPrevia(null);
   };
+  const { rubros, cargando: cargandoRubros } = useRubros(filtro.categoria);
 
   return (
     <section aria-labelledby="titulo-masivo" className="tarjeta mt-6 p-4 sm:p-5">
       <h2 id="titulo-masivo" className="text-lg font-bold text-slate-900">Actualizar precios en forma masiva</h2>
       <p className="mt-1 text-sm text-slate-500">
-        Elegí qué productos (por rubro, marca, proveedor o tipo) y el margen sobre el precio base. Primero mirá la vista previa; nada se guarda hasta que tocás &quot;Aplicar&quot;.
+        Elegí qué productos (por categoría y rubro, marca, proveedor o texto) y el margen sobre el precio base. Primero mirá la vista previa; nada se guarda hasta que tocás &quot;Aplicar&quot;.
       </p>
 
       {noDisponible ? (
@@ -332,12 +406,20 @@ function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) 
       ) : (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Campo etiqueta="Rubro / categoría">
+            <Campo etiqueta="Categoría">
               <select value={filtro.categoria} onChange={cambiarFiltro("categoria")} className="campo text-sm">
                 <option value="">Cualquiera</option>
-                {categorias.map((c) => <option key={c}>{c}</option>)}
+                {opcionesCategoria(categorias, conteos)}
               </select>
             </Campo>
+            <CampoRubro
+              categoria={filtro.categoria}
+              valor={filtro.tipo}
+              onChange={cambiarFiltro("tipo")}
+              rubros={rubros}
+              cargando={cargandoRubros}
+              tipos={tipos}
+            />
             <Campo etiqueta="Marca">
               <select value={filtro.marca} onChange={cambiarFiltro("marca")} className="campo text-sm">
                 <option value="">Cualquiera</option>
@@ -349,16 +431,6 @@ function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) 
                 <option value="">Cualquiera</option>
                 {proveedores.map((c) => <option key={c}>{c}</option>)}
               </select>
-            </Campo>
-            <Campo etiqueta="Tipo">
-              {tipos.length ? (
-                <select value={filtro.tipo} onChange={cambiarFiltro("tipo")} className="campo text-sm">
-                  <option value="">Cualquiera</option>
-                  {tipos.map((c) => <option key={c}>{c}</option>)}
-                </select>
-              ) : (
-                <input value={filtro.tipo} onChange={cambiarFiltro("tipo")} placeholder="Ej.: Auto" className="campo text-sm" />
-              )}
             </Campo>
             <Campo etiqueta="Nombre contiene">
               <input value={filtro.texto} onChange={cambiarFiltro("texto")} placeholder="Ej.: amoladora" className="campo text-sm" />
@@ -419,6 +491,215 @@ function PreciosMasivos({ categorias, marcas, proveedores, tipos, onAplicado }) 
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+// Rubro dependiente de la categoría (con cantidad). Sin categoría o con un
+// backend viejo, cae a la lista de tipos de siempre.
+function CampoRubro({ categoria, valor, onChange, rubros, cargando, tipos = [] }) {
+  const conRubros = Boolean(categoria) && Array.isArray(rubros) && (rubros.length > 0 || cargando);
+  if (conRubros) {
+    return (
+      <Campo etiqueta="Rubro">
+        <select value={valor} onChange={onChange} className="campo text-sm">
+          <option value="">{cargando ? "Cargando rubros…" : `Todos (${categoria})`}</option>
+          {valor && !rubros.some((r) => r.valor === valor) && <option value={valor}>{valor}</option>}
+          {rubros.map((r) => <option key={r.valor} value={r.valor}>{etiquetaConCantidad(r)}</option>)}
+        </select>
+      </Campo>
+    );
+  }
+  return (
+    <Campo etiqueta={categoria ? "Rubro / tipo" : "Rubro / tipo (elegí categoría)"}>
+      {tipos.length ? (
+        <select value={valor} onChange={onChange} className="campo text-sm">
+          <option value="">Cualquiera</option>
+          {tipos.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      ) : (
+        <input value={valor} onChange={onChange} placeholder="Ej.: FRENOS" className="campo text-sm" />
+      )}
+    </Campo>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Venta y visibilidad masivas: habilitar / sólo consulta, mostrar / ocultar.
+// ---------------------------------------------------------------------------
+const FILTRO_ESTADO_VACIO = { categoria: "", rubro: "", marca: "", proveedor: "", texto: "" };
+
+function EstadoMasivo({ categorias, conteos, marcas, proveedores, onAplicado }) {
+  const [filtro, setFiltro] = useState(FILTRO_ESTADO_VACIO);
+  const [accion, setAccion] = useState("habilitar_venta");
+  const [estado, setEstado] = useState("activos");
+  const [motivo, setMotivo] = useState("");
+  const [previa, setPrevia] = useState(null);
+  const [error, setError] = useState("");
+  const [trabajando, setTrabajando] = useState(false);
+  const [noDisponible, setNoDisponible] = useState(false);
+
+  const esVenta = accion === "habilitar_venta" || accion === "solo_consulta";
+  const estadoRubros = accion === "mostrar" ? "inactivos" : accion === "ocultar" ? "activos" : estado;
+  const { rubros, cargando: cargandoRubros } = useRubros(filtro.categoria, estadoRubros);
+  const avisoCategoria = accion === "habilitar_venta" && esCategoriaSoloConsulta(filtro.categoria);
+
+  const limpiar = () => {
+    setPrevia(null);
+    setError("");
+  };
+  const cambiarFiltro = (clave) => (e) => {
+    setFiltro((f) => ({ ...f, [clave]: e.target.value, ...(clave === "categoria" ? { rubro: "" } : {}) }));
+    limpiar();
+  };
+
+  async function enviar(dryRun) {
+    const problema = validarEstadoMasivo(filtro, { accion, dryRun, motivo });
+    if (problema) {
+      setError(problema);
+      return;
+    }
+    if (!dryRun && !window.confirm(confirmacionEstadoMasivo(previa))) return;
+    setError("");
+    setTrabajando(true);
+    const resultado = await pedidoAdmin("/productos/estado-masivo", {
+      method: "POST",
+      body: JSON.stringify(cuerpoEstadoMasivo(filtro, { accion, estado, dryRun, motivo })),
+    });
+    setTrabajando(false);
+    if (!resultado.ok) {
+      if (faltaEnServidor(resultado.status)) setNoDisponible(true);
+      else setError(mensajeError(resultado));
+      return;
+    }
+    if (dryRun) {
+      setPrevia(resultado.datos);
+    } else {
+      setPrevia(null);
+      setMotivo("");
+      onAplicado(resumenEstadoMasivo(resultado.datos));
+    }
+  }
+
+  return (
+    <section aria-labelledby="titulo-estado-masivo" className="tarjeta mt-6 p-4 sm:p-5">
+      <h2 id="titulo-estado-masivo" className="text-lg font-bold text-slate-900">Venta y visibilidad en forma masiva</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Habilitá la venta, pasá a sólo consulta, mostrá u ocultá en la tienda todos los productos de un filtro (ej.: Repuestos → FRENOS → una marca). Primero la vista previa; nada se guarda hasta que tocás &quot;Aplicar&quot;.
+      </p>
+
+      {noDisponible ? (
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          Esta función requiere actualizar el backend (redesplegar Cloud Run, ver deploy_backend.md). Mientras tanto podés cambiar los productos de a uno con &quot;Editar&quot;.
+        </p>
+      ) : (
+        <>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Campo etiqueta="Categoría">
+              <select value={filtro.categoria} onChange={cambiarFiltro("categoria")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {opcionesCategoria(categorias, conteos)}
+              </select>
+            </Campo>
+            {filtro.categoria && rubros === null ? (
+              <Campo etiqueta="Rubro">
+                <input value={filtro.rubro} onChange={cambiarFiltro("rubro")} placeholder="Ej.: FRENOS" className="campo text-sm" />
+              </Campo>
+            ) : (
+              <Campo etiqueta="Rubro">
+                <select value={filtro.rubro} onChange={cambiarFiltro("rubro")} disabled={!filtro.categoria} className="campo text-sm">
+                  <option value="">{!filtro.categoria ? "Elegí categoría" : cargandoRubros ? "Cargando rubros…" : "Todos"}</option>
+                  {(rubros || []).map((r) => <option key={r.valor} value={r.valor}>{etiquetaConCantidad(r)}</option>)}
+                </select>
+              </Campo>
+            )}
+            <Campo etiqueta="Marca">
+              <select value={filtro.marca} onChange={cambiarFiltro("marca")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {marcas.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Proveedor">
+              <select value={filtro.proveedor} onChange={cambiarFiltro("proveedor")} className="campo text-sm">
+                <option value="">Cualquiera</option>
+                {proveedores.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Campo>
+            <Campo etiqueta="Texto (nombre, código…)">
+              <input value={filtro.texto} onChange={cambiarFiltro("texto")} placeholder="Ej.: pastilla" className="campo text-sm" maxLength={100} />
+            </Campo>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Campo etiqueta="Qué hacer">
+              <select value={accion} onChange={(e) => { setAccion(e.target.value); limpiar(); }} className="campo text-sm">
+                {ACCIONES_ESTADO.map((a) => <option key={a.valor} value={a.valor}>{a.texto}</option>)}
+              </select>
+            </Campo>
+            {esVenta && (
+              <Campo etiqueta="Sobre">
+                <select value={estado} onChange={(e) => { setEstado(e.target.value); limpiar(); }} className="campo text-sm">
+                  <option value="activos">Productos visibles en la tienda</option>
+                  <option value="todos">Visibles y ocultos</option>
+                </select>
+              </Campo>
+            )}
+            <button type="button" onClick={() => enviar(true)} disabled={trabajando} className="btn btn-secundario">
+              {trabajando && !previa ? "Calculando…" : "Vista previa"}
+            </button>
+          </div>
+          {avisoCategoria && (
+            <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              Aceites y neumáticos son siempre sólo de consulta: no se habilitan para el carrito (se saltean).
+            </p>
+          )}
+          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+
+          {previa && (
+            <div className="mt-4 rounded-lg border border-slate-200">
+              <p className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                {resumenEstadoMasivo(previa)}
+                {previa.afectados > previa.vista_previa.length && <> Se muestran los primeros {previa.vista_previa.length}.</>}
+              </p>
+              {previa.aviso_solo_consulta && (
+                <p className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{previa.aviso_solo_consulta}</p>
+              )}
+              {previa.vista_previa.length > 0 && (
+                <div className="max-h-72 overflow-auto">
+                  <table className="min-w-full text-xs">
+                    <thead className="sticky top-0 bg-white text-left text-slate-500">
+                      <tr><th className="px-3 py-1.5">Código</th><th className="px-3 py-1.5">Producto</th><th className="px-3 py-1.5">Categoría / rubro</th><th className="px-3 py-1.5">Marca</th><th className="px-3 py-1.5">Ahora</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {previa.vista_previa.map((p) => (
+                        <tr key={p.codigo}>
+                          <td className="px-3 py-1.5 font-mono">{p.codigo}</td>
+                          <td className="px-3 py-1.5">{p.nombre}</td>
+                          <td className="px-3 py-1.5">{p.categoria}{p.tipo ? ` · ${p.tipo}` : ""}</td>
+                          <td className="px-3 py-1.5">{p.marca || "—"}</td>
+                          <td className="px-3 py-1.5">
+                            {p.activo === false ? "Oculto" : "Visible"} · {p.venta_habilitada === false || p.solo_consulta ? "sólo consulta" : "venta habilitada"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {previa.afectados > 0 && (
+                <div className="flex flex-wrap items-end gap-3 border-t border-slate-200 p-3">
+                  <Campo etiqueta="Motivo (obligatorio, queda en Auditoría)">
+                    <input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={500} placeholder="Ej.: lista Icepar revisada" className="campo w-72 max-w-full text-sm" />
+                  </Campo>
+                  <button type="button" onClick={() => enviar(false)} disabled={trabajando} className="btn btn-primario">
+                    {trabajando ? "Aplicando…" : "Aplicar"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </>

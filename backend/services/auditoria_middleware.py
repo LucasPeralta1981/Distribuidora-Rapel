@@ -36,8 +36,16 @@ RUTAS = [
 ]
 
 
+# Rutas que ya guardan su propia línea de auditoría (con motivo): el middleware no las toca.
+RUTAS_CON_AUDITORIA_PROPIA = [
+    re.compile(r"^/productos/estado-masivo/?$"),
+]
+
+
 def ruta_auditada(metodo: str, ruta: str):
     if metodo not in METODOS:
+        return None
+    if any(patron.match(ruta) for patron in RUTAS_CON_AUDITORIA_PROPIA):
         return None
     for patron, entidad, coleccion, campo in RUTAS:
         coincidencia = patron.match(ruta)
