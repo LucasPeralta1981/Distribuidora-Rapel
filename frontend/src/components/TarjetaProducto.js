@@ -6,6 +6,7 @@ import { disponible, esAPedido, esSoloConsulta } from "../lib/stock";
 import { enlaceWhatsAppA, formatearPrecio } from "../lib/tienda.mjs";
 import { mensajeProducto } from "../lib/whatsapp";
 import { IconoCarrito, IconoWhatsApp } from "./Iconos";
+import PrecioSoloAdmin from "./PrecioSoloAdmin";
 
 // Tarjeta compacta: imagen cuadrada protagonista, datos y botones siempre al
 // fondo (flex column + mt-auto) para que todas las tarjetas queden parejas.
@@ -44,7 +45,10 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
 
         <div className="mt-auto pt-2">
           {consulta ? (
-            <p className="text-sm font-semibold text-[#28499a]">Consultar precio</p>
+            <>
+              <p className="text-sm font-semibold text-[#28499a]">Consultar precio</p>
+              <PrecioSoloAdmin producto={producto} />
+            </>
           ) : (
             <>
               {producto.precio_tipo === "MAYORISTA" && <p className="text-[10px] font-semibold uppercase text-[#28499a]">Precio mayorista</p>}

@@ -68,3 +68,29 @@ test("los artículos a pedido cuentan como disponibles; los de consulta no", () 
   assert.deepEqual(filtrarProductos(productos, { busqueda: "emtop" }).map((p) => p.codigo), ["EMYH1"]);
   assert.deepEqual(filtrarProductos(productos, { soloConStock: true }).map((p) => p.codigo), ["EMYH1"]);
 });
+
+test("precio de productos solo consulta: sólo el ADMIN lo ve", async () => {
+  const { esRolAdmin, precioSoloAdmin, precioDeRespuestaAdmin, ETIQUETA_PRECIO_ADMIN } = await import("./tienda.mjs");
+  const aceite = { codigo: "L62563", venta_habilitada: false, solo_consulta: true, precio: 15230.5 };
+  const sinPrecioPublico = { codigo: "L62563", venta_habilitada: false, solo_consulta: true };
+  const comun = { codigo: "A1", venta_habilitada: true, precio: 1000 };
+
+  assert.equal(esRolAdmin("admin"), true);
+  assert.equal(esRolAdmin("CLIENTE"), false);
+  assert.equal(esRolAdmin(""), false);
+
+  assert.equal(precioSoloAdmin(aceite, true), 15230.5);
+  assert.equal(precioSoloAdmin(aceite, false), null, "nunca para clientes o visitantes");
+  assert.equal(precioSoloAdmin(comun, true), null, "el vendible ya muestra su precio normal");
+  assert.equal(precioSoloAdmin(sinPrecioPublico, true), null);
+  assert.equal(precioSoloAdmin(sinPrecioPublico, true, 9900), 9900, "respaldo del listado del panel");
+  assert.equal(precioSoloAdmin(sinPrecioPublico, false, 9900), null);
+  assert.equal(precioSoloAdmin({ ...aceite, precio: 0 }, true), null);
+  assert.equal(precioSoloAdmin({ codigo: "X", solo_consulta: true, precio: "abc" }, true), null);
+
+  const respuesta = { items: [{ codigo: "L625630", precio: 1 }, { codigo: "l62563", precio: 777 }] };
+  assert.equal(precioDeRespuestaAdmin(respuesta, "L62563"), 777);
+  assert.equal(precioDeRespuestaAdmin([{ codigo: "Z", sku: "SK-1", precio: 5 }], "sk-1"), 5);
+  assert.equal(precioDeRespuestaAdmin({ items: [] }, "L62563"), null);
+  assert.match(ETIQUETA_PRECIO_ADMIN, /sólo vos lo ves/);
+});

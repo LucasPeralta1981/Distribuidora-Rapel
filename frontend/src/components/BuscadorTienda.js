@@ -9,6 +9,7 @@ import { codigoVisible, marcaVisible } from "../lib/catalogo.mjs";
 import { disponibilidadCorta, itemsDeRespuesta, ordenarProductos, precioTienda, rutaSugerenciasTienda } from "../lib/autocompletar.mjs";
 import { formatearPrecio } from "../lib/tienda.mjs";
 import { IconoLupa } from "./Iconos";
+import PrecioSoloAdmin from "./PrecioSoloAdmin";
 
 const SUGERENCIAS_TIENDA = 6;
 
@@ -43,7 +44,10 @@ function SugerenciaTienda({ producto }) {
       </span>
       <span className="shrink-0 text-right">
         {precio.tipo === "consulta" ? (
-          <span className="block text-[13px] font-semibold text-[#28499a]">Consultar</span>
+          <>
+            <span className="block text-[13px] font-semibold text-[#28499a]">Consultar</span>
+            <PrecioSoloAdmin producto={producto} variante="sugerencia" />
+          </>
         ) : (
           <span className="block text-[14px] font-bold text-slate-900">{formatearPrecio(precio.valor)}</span>
         )}

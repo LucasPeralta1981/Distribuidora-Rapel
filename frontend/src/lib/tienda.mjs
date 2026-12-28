@@ -66,3 +66,44 @@ export function calcularPrecio(base, coeficiente, redondeo = "peso") {
 export function coeficienteDesdePorcentaje(porcentaje) {
   return Math.round((1 + Number(porcentaje) / 100) * 10000) / 10000;
 }
+
+// ---------------------------------------------------------------------------
+// Precio de productos "solo consulta" visible únicamente para el ADMIN
+// ---------------------------------------------------------------------------
+// Aceites, neumáticos y demás artículos con venta_habilitada === false se
+// muestran al cliente como "Consultar precio". El backend sólo devuelve su
+// precio cuando el pedido trae el token de un ADMIN; esto decide si mostrarlo.
+
+export const ETIQUETA_PRECIO_ADMIN = "Precio (sólo vos lo ves) · no habilitado para venta";
+
+export function esRolAdmin(rol) {
+  return String(rol || "").trim().toUpperCase() === "ADMIN";
+}
+
+function precioValido(valor) {
+  if (valor == null || valor === "") return null;
+  const numero = Number(valor);
+  return Number.isFinite(numero) && numero > 0 ? numero : null;
+}
+
+// Precio a mostrar al admin en un producto no habilitado para la venta, o null
+// (no es admin, el producto se vende normalmente o no hay precio cargado).
+export function precioSoloAdmin(producto, esAdmin, precioExtra = null) {
+  if (!esAdmin || !producto) return null;
+  const soloConsulta = producto.venta_habilitada === false || Boolean(producto.solo_consulta);
+  const propio = precioValido(producto.precio);
+  // También cubre un producto habilitado que llegó sin precio (se ve "Consultar").
+  if (!soloConsulta && propio != null) return null;
+  return propio ?? precioValido(precioExtra);
+}
+
+// Busca el producto exacto (código o SKU) en la respuesta de un listado o de
+// las sugerencias del panel.
+export function precioDeRespuestaAdmin(datos, codigo) {
+  const items = Array.isArray(datos) ? datos : Array.isArray(datos?.items) ? datos.items : [];
+  const buscado = String(codigo || "").trim().toLowerCase();
+  if (!buscado) return null;
+  const producto = items.find((p) => String(p?.codigo || "").trim().toLowerCase() === buscado)
+    || items.find((p) => String(p?.sku || "").trim().toLowerCase() === buscado);
+  return producto ? precioValido(producto.precio) : null;
+}

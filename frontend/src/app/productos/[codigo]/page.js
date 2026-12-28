@@ -14,6 +14,9 @@ import { registrarActividad } from "../../../lib/actividad";
 import { avisarCambioCarrito } from "../../../lib/contadorCarrito";
 import LogoMarca from "../../../components/LogoMarca";
 import { IconoCarrito, IconoWhatsApp } from "../../../components/Iconos";
+import PrecioSoloAdmin, { useEsAdmin } from "../../../components/PrecioSoloAdmin";
+import { pedidoAdmin } from "../../../lib/admin";
+import { precioDeRespuestaAdmin, precioSoloAdmin } from "../../../lib/tienda.mjs";
 
 
 export default function ProductoDetalle() {
@@ -27,6 +30,10 @@ export default function ProductoDetalle() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const configuracion = useConfiguracionPublica();
+  const esAdmin = useEsAdmin();
+  // Respaldo sólo para el ADMIN: si la ficha pública no trajo el precio de un
+  // producto "solo consulta", se lee del listado del panel (con su token).
+  const [precioAdmin, setPrecioAdmin] = useState({ codigo: null, precio: null });
 
   useEffect(() => {
     if (!codigo) return undefined;
@@ -66,6 +73,30 @@ export default function ProductoDetalle() {
       controlador.abort();
     };
   }, [codigo]);
+
+  const faltaPrecioAdmin = Boolean(
+    esAdmin && producto && String(producto.codigo) === String(codigo)
+    && (producto.venta_habilitada === false || producto.solo_consulta)
+    && precioSoloAdmin(producto, true) == null
+  );
+
+  useEffect(() => {
+    if (!faltaPrecioAdmin) return undefined;
+    let activa = true;
+    const q = encodeURIComponent(String(codigo));
+    (async () => {
+      let resultado = await pedidoAdmin(`/productos/admin/sugerencias?q=${q}&limite=5&estado=todos`);
+      let precio = resultado.ok ? precioDeRespuestaAdmin(resultado.datos, codigo) : null;
+      if (precio == null) {
+        resultado = await pedidoAdmin(`/productos/admin/listado?buscar=${q}&limite=20&estado=todos&facetas=false`);
+        precio = resultado.ok ? precioDeRespuestaAdmin(resultado.datos, codigo) : null;
+      }
+      if (activa) setPrecioAdmin({ codigo: String(codigo), precio });
+    })();
+    return () => {
+      activa = false;
+    };
+  }, [faltaPrecioAdmin, codigo]);
 
   async function agregarAlCarrito() {
     if (!producto) return;
@@ -233,6 +264,13 @@ export default function ProductoDetalle() {
             <p className="text-3xl font-bold text-slate-900">
               {consulta ? "Consultar precio" : formatearPrecio(productoActual.precio)}
             </p>
+            {consulta && (
+              <PrecioSoloAdmin
+                producto={productoActual}
+                precioExtra={precioAdmin.codigo === String(productoActual.codigo) ? precioAdmin.precio : null}
+                variante="detalle"
+              />
+            )}
             <p className={`mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) && !(Number(productoActual.stock) > 0) ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800") : consulta ? "bg-slate-200 text-slate-700" : "bg-red-100 text-red-800"}`}>
               {etiquetaStock(productoActual)}
             </p>
