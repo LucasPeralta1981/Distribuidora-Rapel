@@ -3,6 +3,9 @@
   base = "frontend"
   command = "npm run build"
   publish = ".next"
+  # Ahorro de créditos: no construir si el commit no cambia el frontend
+  # (cambios sólo de backend o documentación). Netlify corre esto desde "frontend".
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../netlify.toml"
 
 [build.environment]
   NODE_VERSION = "22"
