@@ -2,6 +2,10 @@
 import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { API_URL, authFetch } from "../../../lib/api";
+import { BuscadorProducto, BuscadorProveedor, buscarProductosAdmin } from "../../../components/BuscadoresAdmin";
+import { normalizar } from "../../../lib/autocompletar.mjs";
+
+const CATEGORIAS_CARGA = ["Herramientas", "Lubricantes", "Neumáticos", "Repuestos"];
 
 export default function CargarProductoPage() {
   return <Suspense fallback={<div className="p-6 text-sm text-slate-600">Preparando la carga del producto…</div>}><CargarProductoContenido /></Suspense>;
@@ -31,6 +35,7 @@ function CargarProductoContenido() {
     venta_habilitada: true
   }));
   const [mensaje, setMensaje] = useState("");
+  const [codigoRepetido, setCodigoRepetido] = useState(null);
   const [loading, setLoading] = useState(false);
   const [modoMasivo, setModoMasivo] = useState(false);
   const router = useRouter();
@@ -50,6 +55,36 @@ function CargarProductoContenido() {
       ...prev,
       [name]: value
     }));
+  };
+
+  // Copia los datos de un artículo existente (sin código, SKU ni stock) para cargar uno parecido.
+  const copiarDe = (origen) => {
+    setProducto((prev) => ({
+      ...prev,
+      nombre: origen.nombre || prev.nombre,
+      precio: origen.precio != null ? String(origen.precio) : prev.precio,
+      precio_mayorista: origen.precio_mayorista != null ? String(origen.precio_mayorista) : "",
+      categoria: CATEGORIAS_CARGA.includes(origen.categoria) ? origen.categoria : prev.categoria,
+      proveedor: origen.proveedor || prev.proveedor,
+      descripcion: origen.descripcion || prev.descripcion,
+      venta_habilitada: origen.venta_habilitada !== false,
+    }));
+    setMensaje(`Datos copiados de ${origen.codigo}. Completá el código, el SKU y el stock del nuevo producto.`);
+  };
+
+  // Avisa si el código ya existe en el catálogo (al salir del campo).
+  const revisarCodigo = async () => {
+    const codigo = producto.codigo.trim();
+    if (codigo.length < 2) {
+      setCodigoRepetido(null);
+      return;
+    }
+    try {
+      const encontrados = await buscarProductosAdmin(codigo, undefined, { limite: 5, estado: "todos" });
+      setCodigoRepetido(encontrados.find((p) => normalizar(p.codigo) === normalizar(codigo)) || null);
+    } catch {
+      setCodigoRepetido(null);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -165,6 +200,14 @@ function CargarProductoContenido() {
           </aside>
         )}
 
+        <div className="mb-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+          <label htmlFor="copiar-producto" className="block text-sm font-medium text-gray-700">Copiar datos de un producto existente (opcional)</label>
+          <div className="mt-1">
+            <BuscadorProducto id="copiar-producto" estado="todos" alElegir={copiarDe} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2" />
+          </div>
+          <p className="mt-1 text-xs text-gray-500">Trae nombre, precios, categoría, proveedor y descripción. El código, el SKU y el stock quedan para completar.</p>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -192,11 +235,17 @@ function CargarProductoContenido() {
                 id="producto-codigo"
                 name="codigo"
                 value={producto.codigo}
-                onChange={handleChange}
+                onChange={(e) => { handleChange(e); setCodigoRepetido(null); }}
+                onBlur={revisarCodigo}
                 required
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
                 placeholder="Ej.: AMO001"
               />
+              {codigoRepetido && (
+                <p role="alert" className="mt-1 text-xs text-amber-800">
+                  Ya existe: {codigoRepetido.nombre} ({codigoRepetido.codigo}). Usá otro código: el sistema no permite repetirlo.
+                </p>
+              )}
             </div>
           </div>
 
@@ -290,12 +339,11 @@ function CargarProductoContenido() {
             <label htmlFor="producto-proveedor" className="block text-sm font-medium text-gray-700 mb-1">
               Proveedor (opcional)
             </label>
-            <input
+            <BuscadorProveedor
               id="producto-proveedor"
-              type="text"
-              name="proveedor"
-              value={producto.proveedor}
-              onChange={handleChange}
+              valor={producto.proveedor}
+              alCambiar={(v) => setProducto((prev) => ({ ...prev, proveedor: v }))}
+              inputProps={{ name: "proveedor" }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
               placeholder="Nombre del proveedor (ej.: Impotools)"
             />

@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { pedidoAdmin } from "../../../lib/admin";
 import { fechaCorta, porcentaje } from "../../../lib/etapa2.mjs";
 import { valoresFaceta } from "../../../lib/paginacion.mjs";
+import { BuscadorCliente } from "../../../components/BuscadoresAdmin";
 import { AvisoAdmin, EncabezadoAdmin, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
 
 const TIPOS = [["cliente", "Cliente"], ["marca", "Marca"], ["categoria", "Rubro / línea"]];
@@ -74,12 +75,16 @@ export default function DescuentosPage() {
             </select>
           </label>
           <label className="block text-sm text-slate-700">{form.tipo === "cliente" ? "Email del cliente" : form.tipo === "marca" ? "Marca" : "Rubro"}
-            <input list={`lista-${form.tipo}`} required value={form.valor} onChange={campo("valor")} className="campo mt-1 w-full" />
+            {form.tipo === "cliente" ? (
+              <div className="mt-1"><BuscadorCliente valor={form.valor} alCambiar={(v) => setForm((f) => ({ ...f, valor: v }))} textoAlElegir={(c) => c.email} inputProps={{ required: true, type: "email", autoCapitalize: "none" }} /></div>
+            ) : (
+              <input list={`lista-${form.tipo}`} required value={form.valor} onChange={campo("valor")} className="campo mt-1 w-full" />
+            )}
             {form.tipo !== "cliente" && <datalist id={`lista-${form.tipo}`}>{opciones[form.tipo].map((o) => <option key={o} value={o} />)}</datalist>}
           </label>
           {form.tipo !== "cliente" && (
             <label className="block text-sm text-slate-700">Solo para el cliente (opcional)
-              <input type="email" value={form.cliente_email} onChange={campo("cliente_email")} placeholder="vacío = todos los clientes" className="campo mt-1 w-full" />
+              <div className="mt-1"><BuscadorCliente valor={form.cliente_email} alCambiar={(v) => setForm((f) => ({ ...f, cliente_email: v }))} textoAlElegir={(c) => c.email} placeholder="vacío = todos los clientes" inputProps={{ type: "email", autoCapitalize: "none" }} /></div>
             </label>
           )}
           <label className="block text-sm text-slate-700">Porcentaje

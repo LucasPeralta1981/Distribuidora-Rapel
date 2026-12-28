@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { esAdminLocal, mensajeError, pedidoAdmin } from "../../../lib/admin";
 import { codigoVisible } from "../../../lib/catalogo.mjs";
-import { rutaSugerencias } from "../../../lib/paginacion.mjs";
+import { BuscadorCliente, BuscadorProducto } from "../../../components/BuscadoresAdmin";
+import { datosClienteFormulario, itemDesdeProducto } from "../../../lib/autocompletar.mjs";
 import { useConfiguracionPublica } from "../../../lib/configuracion";
 import { formatearPrecio } from "../../../lib/tienda.mjs";
 import { desgloseIvaIncluido } from "../../../lib/etapa1.mjs";
@@ -52,8 +53,6 @@ function Presupuestos() {
   const [validez, setValidez] = useState("7");
   const [observaciones, setObservaciones] = useState("");
   const [totalesPedido, setTotalesPedido] = useState(null);
-  const [catalogo, setCatalogo] = useState({ termino: "", lista: [] });
-  const [busqueda, setBusqueda] = useState("");
   const [aviso, setAviso] = useState("");
 
   useEffect(() => {
@@ -120,22 +119,6 @@ function Presupuestos() {
     };
   }, [pedidoId, esFactura, router]);
 
-  // Búsqueda en el servidor (no se baja el catálogo), con espera al tipear.
-  useEffect(() => {
-    const ruta = rutaSugerencias(busqueda, 8);
-    if (!ruta) return undefined;
-    let vigente = true;
-    const id = window.setTimeout(async () => {
-      const r = await pedidoAdmin(ruta);
-      if (vigente) setCatalogo({ termino: busqueda, lista: r.ok && Array.isArray(r.datos?.items) ? r.datos.items : [] });
-    }, 300);
-    return () => {
-      vigente = false;
-      window.clearTimeout(id);
-    };
-  }, [busqueda]);
-  const sugerencias = busqueda.trim().length >= 2 && catalogo.termino === busqueda ? catalogo.lista : [];
-
   const subtotal = items.reduce((suma, i) => suma + i.cantidad * i.precio, 0);
   const porcentajeDescuento = Math.min(100, Math.max(0, Number(String(descuento).replace(",", ".")) || 0));
   const montoDescuento = Math.round(subtotal * porcentajeDescuento) / 100;
@@ -143,11 +126,17 @@ function Presupuestos() {
 
   function agregarProducto(producto) {
     setItems((lista) => {
-      const existente = lista.find((i) => i.codigo === codigoVisible(producto));
+      const existente = lista.find((i) => i.codigo && i.codigo === codigoVisible(producto));
       if (existente) return lista.map((i) => (i === existente ? { ...i, cantidad: i.cantidad + 1 } : i));
-      return [...lista, { codigo: codigoVisible(producto), nombre: producto.nombre, cantidad: 1, precio: Number(producto.precio || 0) }];
+      const { codigo, nombre, cantidad, precio } = itemDesdeProducto(producto);
+      return [...lista, { codigo, nombre, cantidad, precio }];
     });
-    setBusqueda("");
+  }
+
+  // Elegir un producto en un renglón lo completa (código, descripción y precio) y conserva la cantidad.
+  function completarRenglon(indice, producto) {
+    const { codigo, nombre, precio } = itemDesdeProducto(producto);
+    setItems((lista) => lista.map((item, i) => (i === indice ? { ...item, codigo, nombre, precio } : item)));
   }
 
   function cambiarItem(indice, campo, valor) {
@@ -219,31 +208,28 @@ function Presupuestos() {
             ].map(([clave, etiqueta]) => (
               <label key={clave} className="grid gap-1 text-xs font-medium text-slate-600">
                 {etiqueta}
-                <input value={cliente[clave]} onChange={(e) => setCliente((c) => ({ ...c, [clave]: e.target.value }))} className="campo text-sm" />
+                {clave === "nombre" ? (
+                  <BuscadorCliente
+                    valor={cliente.nombre}
+                    alCambiar={(v) => setCliente((c) => ({ ...c, nombre: v }))}
+                    alElegir={(elegido) => setCliente(datosClienteFormulario(elegido))}
+                    textoAlElegir={(elegido) => datosClienteFormulario(elegido).nombre}
+                    placeholder="Escribí nombre, email o CUIT de un cliente registrado"
+                    className="campo w-full text-sm"
+                  />
+                ) : (
+                  <input value={cliente[clave]} onChange={(e) => setCliente((c) => ({ ...c, [clave]: e.target.value }))} className="campo text-sm" />
+                )}
               </label>
             ))}
           </div>
 
           <div className="tarjeta p-4">
-            <label className="grid gap-1 text-xs font-medium text-slate-600">
+            <label htmlFor="presupuesto-producto" className="grid gap-1 text-xs font-medium text-slate-600">
               Agregar producto del catálogo
-              <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Nombre, código o marca" className="campo text-sm" />
             </label>
-            {sugerencias.length > 0 && (
-              <ul className="mt-1 divide-y divide-slate-100 rounded-lg border border-slate-200">
-                {sugerencias.map((p) => (
-                  <li key={p._id || p.codigo}>
-                    <button type="button" onClick={() => agregarProducto(p)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50">
-                      <span className="min-w-0">
-                        <span className="block truncate">{p.nombre}</span>
-                        <span className="font-mono text-xs text-slate-400">{codigoVisible(p)}</span>
-                      </span>
-                      <span className="shrink-0 text-xs font-semibold text-slate-700">{p.precio == null ? "Sin precio" : formatearPrecio(p.precio)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <BuscadorProducto id="presupuesto-producto" alElegir={agregarProducto} className="campo mt-1 w-full text-sm" />
+            <p className="mt-1 text-[11px] text-slate-400">↑ ↓ para elegir, Enter para agregar. Si el producto ya está, suma una unidad.</p>
             <button
               type="button"
               onClick={() => setItems((l) => [...l, { codigo: "", nombre: "", cantidad: 1, precio: 0 }])}
@@ -256,9 +242,28 @@ function Presupuestos() {
               <ul className="mt-3 space-y-2">
                 {items.map((item, i) => (
                   <li key={i} className="rounded-lg border border-slate-200 p-2">
-                    <input value={item.nombre} onChange={(e) => cambiarItem(i, "nombre", e.target.value)} className="campo min-h-0 py-1 text-sm" aria-label="Descripción" placeholder="Descripción" />
+                    <BuscadorProducto
+                      valor={item.nombre}
+                      alCambiar={(v) => cambiarItem(i, "nombre", v)}
+                      alElegir={(p) => completarRenglon(i, p)}
+                      limpiarAlElegir={false}
+                      textoAlElegir={(p) => p.nombre || ""}
+                      className="campo min-h-0 w-full py-1 text-sm"
+                      aria-label="Descripción"
+                      placeholder="Descripción (o buscá en el catálogo)"
+                    />
                     <div className="mt-1.5 grid grid-cols-[1fr_70px_1fr_auto] items-center gap-1.5">
-                      <input value={item.codigo} onChange={(e) => cambiarItem(i, "codigo", e.target.value)} className="campo min-h-0 py-1 font-mono text-xs" aria-label="Código" placeholder="Código" />
+                      <BuscadorProducto
+                        valor={item.codigo}
+                        alCambiar={(v) => cambiarItem(i, "codigo", v)}
+                        alElegir={(p) => completarRenglon(i, p)}
+                        limpiarAlElegir={false}
+                        textoAlElegir={(p) => codigoVisible(p)}
+                        className="campo min-h-0 w-full py-1 font-mono text-xs"
+                        claseLista="min-w-[18rem] sm:min-w-[22rem]"
+                        aria-label="Código"
+                        placeholder="Código"
+                      />
                       <input type="number" min="1" step="1" value={item.cantidad} onChange={(e) => cambiarItem(i, "cantidad", Math.max(1, Number(e.target.value) || 1))} className="campo min-h-0 py-1 text-sm" aria-label="Cantidad" />
                       <input type="number" min="0" step="0.01" value={item.precio} onChange={(e) => cambiarItem(i, "precio", Math.max(0, Number(e.target.value) || 0))} className="campo min-h-0 py-1 text-sm" aria-label="Precio unitario" />
                       <button type="button" onClick={() => setItems((l) => l.filter((_, j) => j !== i))} className="btn btn-peligro btn-sm px-2" aria-label="Quitar renglón">✕</button>

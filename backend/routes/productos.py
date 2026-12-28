@@ -183,6 +183,18 @@ def listado_productos_admin(
     return respuesta
 
 
+@router.get("/admin/sugerencias")
+def sugerencias_productos_admin(
+    q: str = Query(default="", max_length=200),
+    limite: int = Query(default=10, ge=1, le=catalogo_service.MAXIMO_SUGERENCIAS),
+    estado: str = Query(default="activos", pattern="^(activos|inactivos|todos)$"),
+    usuario: dict = Depends(verificar_admin)
+):
+    """Autocompletar del panel: pocos campos, sin conteos, código exacto primero.
+    El frontend usa ``/admin/listado`` si este todavía no está publicado."""
+    return catalogo_service.sugerencias(db.productos, q, limite, admin=True, estado=estado, usuario=usuario)
+
+
 @router.get("/admin/opciones")
 def opciones_productos_admin(
     _: dict = Depends(verificar_admin)

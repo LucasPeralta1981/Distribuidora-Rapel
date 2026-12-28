@@ -109,6 +109,7 @@ export default function RegistroPage() {
             </label>
             <input
               id="nombre"
+              name="name"
               type="text"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
@@ -125,6 +126,7 @@ export default function RegistroPage() {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -143,6 +145,7 @@ export default function RegistroPage() {
             </label>
             <input
               id="telefono"
+              name="tel"
               type="tel"
               value={telefono}
               onChange={(e) => setTelefono(e.target.value)}
@@ -160,6 +163,7 @@ export default function RegistroPage() {
             </label>
             <CampoPassword
               id="password"
+              name="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

@@ -306,3 +306,74 @@ def listar(coleccion, parametros: dict, usuario=None, *, admin=False) -> dict:
     if parametros.get("facetas", True):
         respuesta["facetas"] = facetas(coleccion, parametros, admin=admin)
     return respuesta
+
+
+# ---------------------------------------------------------------------------
+# Sugerencias para autocompletar (buscadores del panel)
+# ---------------------------------------------------------------------------
+# Más liviano que ``listar``: sin conteos ni facetas, pocos campos y con los
+# códigos exactos primero (lo que se tipea en una nota de pedido suele ser el
+# código o el SKU).
+
+MAXIMO_SUGERENCIAS = 20
+
+PROYECCION_SUGERENCIA = {
+    campo: 1 for campo in (
+        "codigo", "sku", "nombre", "marca", "modelo", "proveedor", "categoria", "tipo",
+        "imagen", "stock", "a_pedido", "venta_habilitada", "solo_consulta", "activo", "descripcion",
+        "precio", "precio_mayorista", "precio_base", "coeficiente", "iva",
+    )
+}
+
+
+def puntaje_sugerencia(producto: dict, texto: str) -> int:
+    """Menor es mejor: código/SKU exacto, código que empieza igual, nombre que
+    empieza igual, palabra que empieza igual y, al final, el resto."""
+    termino = normalizar(texto).strip()
+    if not termino:
+        return 9
+    codigos = [normalizar(producto.get(c)).strip() for c in ("codigo", "sku")]
+    if termino in codigos:
+        return 0
+    if any(c.startswith(termino) for c in codigos if c):
+        return 1
+    nombre = normalizar(producto.get("nombre"))
+    if nombre.startswith(termino):
+        return 2
+    primera = termino.split()[0]
+    if any(p.startswith(primera) for p in nombre.split()):
+        return 3
+    if normalizar(producto.get("marca")).startswith(primera) or normalizar(producto.get("modelo")).startswith(primera):
+        return 4
+    return 5
+
+
+def sugerencias(coleccion, texto, limite=10, *, admin=False, estado="activos", usuario=None) -> dict:
+    texto = _texto(texto)
+    limite = min(MAXIMO_SUGERENCIAS, max(1, int(limite or 10)))
+    if len(texto) < 2:
+        return {"items": [], "texto": texto}
+    base = armar_filtro({"estado": estado}, admin=admin)
+    proyeccion = PROYECCION_SUGERENCIA if admin else PROYECCION_TIENDA
+
+    vistos, documentos = set(), []
+
+    def sumar(cursor):
+        for doc in cursor:
+            clave = str(doc.get("_id") or doc.get("codigo"))
+            if clave not in vistos:
+                vistos.add(clave)
+                documentos.append(doc)
+
+    # 1) Código o SKU exacto (sin distinguir mayúsculas ni acentos).
+    exacto = {"$or": [{"codigo": _texto_exacto(texto)}, {"sku": _texto_exacto(texto)}]}
+    sumar(coleccion.find(_y(base, exacto), proyeccion).limit(limite))
+    # 2) Todas las palabras en código, SKU, nombre, marca, modelo o descripción.
+    filtro = armar_filtro({"estado": estado, "buscar": texto}, admin=admin)
+    sumar(coleccion.find(filtro, proyeccion).sort(ORDENES["nombre"]).limit(limite * 4))
+
+    documentos.sort(key=lambda d: (puntaje_sugerencia(d, texto), normalizar(d.get("nombre"))))
+    return {
+        "items": [producto_para_usuario(doc, usuario) for doc in documentos[:limite]],
+        "texto": texto,
+    }

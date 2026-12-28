@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { rutaFacturaPedido } from "../../../lib/etapa1.mjs";
 import { motivoValido } from "../../../lib/etapa4.mjs";
 import CampoPassword from "../../../components/CampoPassword";
+import { BuscadorProducto, BuscadorProveedor } from "../../../components/BuscadoresAdmin";
 import {
   colorEstadoPedido,
   combinarParaPreparar,
@@ -605,6 +606,24 @@ function PanelCompras() {
     } catch (error) { setMensaje({ tipo: "error", texto: error.message }); }
   };
 
+  // Agrega "CÓDIGO 1" al final (o suma una unidad si el código ya está).
+  const agregarLinea = (producto) => {
+    const codigo = String(producto.codigo || "").trim();
+    if (!codigo) return;
+    setLineas((actual) => {
+      const filas = actual.split("\n").filter((f) => f.trim());
+      const i = filas.findIndex((f) => f.trim().split(/[\s;,]+/)[0].toLowerCase() === codigo.toLowerCase());
+      if (i >= 0) {
+        const partes = filas[i].trim().split(/[\s;,]+/);
+        partes[1] = String((Number(partes[1]) || 0) + 1);
+        filas[i] = partes.join(" ");
+      } else {
+        filas.push(`${codigo} 1`);
+      }
+      return filas.join("\n");
+    });
+  };
+
   const leerLineas = () => {
     const items = [];
     const errores = [];
@@ -658,12 +677,13 @@ function PanelCompras() {
     <form onSubmit={enviar} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="text-lg font-bold text-slate-900">Cargar compra a proveedor</h2>
       <p className="text-sm text-slate-600">Cuando le comprás al proveedor, cargá acá lo que compraste y se suma al stock. Lo que vendiste a pedido se descuenta solo.</p>
-      <label className="block text-sm font-medium text-slate-700">Proveedor
-        <input value={proveedor} onChange={(e) => setProveedor(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-      </label>
+      <label htmlFor="compra-proveedor" className="block text-sm font-medium text-slate-700">Proveedor</label>
+      <div className="-mt-3"><BuscadorProveedor id="compra-proveedor" valor={proveedor} alCambiar={setProveedor} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
       <label className="block text-sm font-medium text-slate-700">N° de comprobante (opcional)
         <input value={comprobante} onChange={(e) => setComprobante(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
       </label>
+      <label htmlFor="compra-producto" className="block text-sm font-medium text-slate-700">Buscar y agregar producto</label>
+      <div className="-mt-3"><BuscadorProducto id="compra-producto" estado="todos" alElegir={agregarLinea} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
       <label className="block text-sm font-medium text-slate-700">Productos, uno por línea: CÓDIGO CANTIDAD COSTO
         <textarea value={lineas} onChange={(e) => setLineas(e.target.value)} rows={8} placeholder={"EMYH1350 10 6097.65\nEHGT979K 5"} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm" />
       </label>

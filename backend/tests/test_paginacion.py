@@ -346,3 +346,66 @@ class MigracionPaginacionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SugerenciasAdminTests(unittest.TestCase):
+    def setUp(self):
+        self.db = base_catalogo()
+        self.db.clientes.insert_one({"email": "admin@rapel.test", "rol": "ADMIN", "activo": True})
+        self.db.clientes.insert_one({"email": "cliente@rapel.test", "rol": "CLIENTE", "activo": True, "tipo": "B2C"})
+        self.parches = [
+            patch.object(producto_routes, "db", self.db),
+            patch.object(security_service, "db", self.db),
+        ]
+        for parche in self.parches:
+            parche.start()
+        self.cliente = TestClient(main.app)
+
+    def tearDown(self):
+        for parche in self.parches:
+            parche.stop()
+
+    def admin(self):
+        return {"Authorization": f"Bearer {create_token('admin@rapel.test')}"}
+
+    def test_requiere_admin(self):
+        self.assertIn(self.cliente.get("/productos/admin/sugerencias", params={"q": "am"}).status_code, (401, 403))
+        cliente = {"Authorization": f"Bearer {create_token('cliente@rapel.test')}"}
+        self.assertEqual(self.cliente.get("/productos/admin/sugerencias", params={"q": "am"}, headers=cliente).status_code, 403)
+
+    def test_codigo_exacto_primero_y_sin_acentos(self):
+        self.db.productos.insert_one(_producto("XEMYH1350", "Repuesto EMYH1350 carbón", "Repuestos", "EMTOP", 900))
+        r = self.cliente.get("/productos/admin/sugerencias", params={"q": "emyh1350", "estado": "todos"}, headers=self.admin())
+        self.assertEqual(r.status_code, 200)
+        codigos = [p["codigo"] for p in r.json()["items"]]
+        self.assertEqual(codigos[0], "EMYH1350")
+        self.assertIn("XEMYH1350", codigos)
+        # Sin acentos: "bateria" encuentra "Batería".
+        r = self.cliente.get("/productos/admin/sugerencias", params={"q": "bateria"}, headers=self.admin())
+        self.assertEqual([p["codigo"] for p in r.json()["items"]], ["EBPK2001"])
+        # El panel ve el precio base y el coeficiente.
+        self.assertIn("precio_base", r.json()["items"][0])
+
+    def test_texto_corto_y_limite(self):
+        r = self.cliente.get("/productos/admin/sugerencias", params={"q": "a"}, headers=self.admin())
+        self.assertEqual(r.json()["items"], [])
+        r = self.cliente.get("/productos/admin/sugerencias", params={"q": "a", "limite": 50}, headers=self.admin())
+        self.assertEqual(r.status_code, 422)
+        for i in range(30):
+            self.db.productos.insert_one(_producto(f"Z{i:03d}", f"Llave combinada {i} mm", "Herramientas", "EMTOP", 1000 + i))
+        r = self.cliente.get("/productos/admin/sugerencias", params={"q": "llave", "limite": 7}, headers=self.admin())
+        self.assertEqual(len(r.json()["items"]), 7)
+
+    def test_no_choca_con_la_ficha(self):
+        self.assertEqual(self.cliente.get("/productos/T100").json()["codigo"], "T100")
+
+
+class PuntajeSugerenciaTests(unittest.TestCase):
+    def test_orden(self):
+        p = catalogo_service.puntaje_sugerencia
+        self.assertEqual(p({"codigo": "T100", "nombre": "Taladro"}, "t100"), 0)
+        self.assertEqual(p({"codigo": "T1000", "nombre": "Taladro"}, "T100"), 1)
+        self.assertEqual(p({"codigo": "X", "nombre": "Taladro percutor"}, "tala"), 2)
+        self.assertEqual(p({"codigo": "X", "nombre": "Kit de taladro"}, "tala"), 3)
+        self.assertEqual(p({"codigo": "X", "nombre": "Kit", "marca": "Bosch"}, "bos"), 4)
+        self.assertEqual(p({"codigo": "X", "nombre": "Kit", "descripcion": "bosch"}, "osc"), 5)

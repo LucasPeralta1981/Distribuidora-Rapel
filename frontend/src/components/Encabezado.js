@@ -2,10 +2,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense } from "react";
 import { CATEGORIAS } from "../lib/categorias";
 import { cerrarSesion, useSesion } from "../lib/sesion";
-import { IconoCarrito, IconoLupa, IconoPedidos, IconoUsuario } from "./Iconos";
+import { IconoCarrito, IconoPedidos, IconoUsuario } from "./Iconos";
+import BuscadorTienda from "./BuscadorTienda";
 import { useUnidadesCarrito } from "../lib/contadorCarrito";
 import { textoGlobito } from "../lib/sesionToken.mjs";
 
@@ -70,7 +71,7 @@ function EncabezadoTienda({ pathname }) {
           </Link>
         </nav>
 
-        <Buscador key={pathname === "/productos" ? parametros.get("buscar") || "" : "inicio"} inicial={pathname === "/productos" ? parametros.get("buscar") || "" : ""} />
+        <BuscadorTienda key={pathname === "/productos" ? parametros.get("buscar") || "" : "inicio"} inicial={pathname === "/productos" ? parametros.get("buscar") || "" : ""} />
       </div>
 
       <nav aria-label="Categorías" className="border-t border-slate-100">
@@ -100,38 +101,6 @@ function EnlaceCategoria({ href, activo, children }) {
     >
       {children}
     </Link>
-  );
-}
-
-function Buscador({ inicial }) {
-  const router = useRouter();
-  const [texto, setTexto] = useState(inicial);
-
-  function buscar(evento) {
-    evento.preventDefault();
-    const termino = texto.trim();
-    router.push(termino ? `/productos?buscar=${encodeURIComponent(termino)}` : "/productos");
-  }
-
-  return (
-    <form role="search" onSubmit={buscar} className="col-span-2 md:order-2 md:col-span-1">
-      <label htmlFor="buscador-tienda" className="sr-only">Buscar productos por nombre, marca o código</label>
-      <div className="group relative flex items-center rounded-full border border-slate-200 bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition focus-within:border-[#28499a] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(40,73,154,0.12)]">
-        <IconoLupa className="pointer-events-none absolute left-3.5 h-[18px] w-[18px] text-slate-400 group-focus-within:text-[#28499a]" />
-        <input
-          id="buscador-tienda"
-          type="search"
-          value={texto}
-          onChange={(evento) => setTexto(evento.target.value)}
-          placeholder="Buscá por producto, marca o código"
-          autoComplete="off"
-          className="h-10 w-full min-w-0 rounded-full bg-transparent pl-10 pr-24 text-[15px] text-slate-800 placeholder:text-slate-400 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-        />
-        <button type="submit" className="btn btn-primario btn-sm absolute right-1 rounded-full px-4">
-          Buscar
-        </button>
-      </div>
-    </form>
   );
 }
 

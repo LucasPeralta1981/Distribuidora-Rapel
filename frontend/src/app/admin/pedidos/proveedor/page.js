@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../../../lib/admin";
 import { useConfiguracionPublica } from "../../../../lib/configuracion";
 import { formatearPrecio } from "../../../../lib/tienda.mjs";
+import { BuscadorProveedor } from "../../../../components/BuscadoresAdmin";
 import {
   agruparPorProveedor,
   armarSugerenciaLocal,
@@ -292,7 +293,7 @@ function PedirAProveedor() {
                           </select>
                         ) : null}
                         {(r.ofertas.length === 0 || r.indice_oferta < 0) && (
-                          <input value={r.proveedor_manual} onChange={(e) => cambiar(i, { proveedor_manual: e.target.value })} placeholder="Nombre del proveedor" className="campo mt-1 min-h-0 max-w-xs py-1 text-sm" aria-label="Proveedor" />
+                          <div className="mt-1 max-w-xs"><BuscadorProveedor valor={r.proveedor_manual} alCambiar={(v) => cambiar(i, { proveedor_manual: v })} placeholder="Nombre del proveedor" className="campo min-h-0 w-full py-1 text-sm" aria-label="Proveedor" /></div>
                         )}
                         {r.ofertas.length === 0 && <p className="mt-1 text-[11px] text-slate-500">Sin ofertas de proveedor cargadas.</p>}
                       </td>

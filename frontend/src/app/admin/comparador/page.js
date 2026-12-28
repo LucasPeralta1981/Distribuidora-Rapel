@@ -1,9 +1,9 @@
 "use client";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { pedidoAdmin } from "../../../lib/admin";
 import { fechaHora, pesos, porcentaje } from "../../../lib/etapa2.mjs";
-import { rutaSugerencias } from "../../../lib/paginacion.mjs";
+import { BuscadorProducto } from "../../../components/BuscadoresAdmin";
 import { AvisoAdmin, EncabezadoAdmin, Tarjeta, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
 
 const OFERTA_VACIA = { proveedor_id: "", sku_proveedor: "", costo: "", precio: "", stock: "", disponibilidad: "DESCONOCIDO", link: "", nota: "" };
@@ -25,11 +25,9 @@ function Comparador() {
   const router = useRouter();
   const parametros = useSearchParams();
   const codigo = parametros.get("codigo") || "";
-  const [encontrados, setEncontrados] = useState({ termino: "", lista: [] });
   const [proveedores, setProveedores] = useState([]);
   const [datos, setDatos] = useState(null);
   const [sugerencias, setSugerencias] = useState([]);
-  const [busqueda, setBusqueda] = useState("");
   const [oferta, setOferta] = useState(OFERTA_VACIA);
   const [editandoOferta, setEditandoOferta] = useState(null);
   const [vinculo, setVinculo] = useState({ maestro: "", equivalente: "" });
@@ -55,24 +53,7 @@ function Comparador() {
   }, [codigo]);
   useCargaAdmin(cargar);
 
-  // Búsqueda en el servidor (código, SKU, nombre, marca, modelo), con espera al tipear.
-  useEffect(() => {
-    const ruta = rutaSugerencias(busqueda, 12, "todos");
-    if (!ruta) return undefined;
-    let activo = true;
-    const id = window.setTimeout(async () => {
-      const r = await pedidoAdmin(ruta);
-      if (activo) setEncontrados({ termino: busqueda, lista: r.ok && Array.isArray(r.datos?.items) ? r.datos.items : [] });
-    }, 300);
-    return () => {
-      activo = false;
-      window.clearTimeout(id);
-    };
-  }, [busqueda]);
-  const resultados = busqueda.trim().length >= 2 && encontrados.termino === busqueda ? encontrados.lista : [];
-
   const elegir = (c) => {
-    setBusqueda("");
     router.push(`/admin/comparador?codigo=${encodeURIComponent(c)}`);
   };
 
@@ -115,21 +96,15 @@ function Comparador() {
       />
       <AvisoAdmin aviso={aviso} />
 
-      <div className="relative mt-4 max-w-xl">
-        <label className="block text-sm font-medium text-slate-700">Buscar producto
-          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Código, nombre, marca o modelo" className="campo mt-1 w-full" />
-        </label>
-        {resultados.length > 0 && (
-          <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">
-            {resultados.map((p) => (
-              <li key={p.codigo}>
-                <button type="button" onClick={() => elegir(p.codigo)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">
-                  <span className="font-mono text-xs text-slate-500">{p.codigo}</span> {p.nombre} <span className="text-slate-400">{p.marca}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+      <div className="mt-4 max-w-xl">
+        <label htmlFor="comparador-buscar" className="block text-sm font-medium text-slate-700">Buscar producto</label>
+        <BuscadorProducto
+          id="comparador-buscar"
+          estado="todos"
+          alElegir={(p) => elegir(p.codigo)}
+          placeholder="Código, SKU, nombre, marca o modelo"
+          className="campo mt-1 w-full"
+        />
       </div>
 
       {!codigo && (
@@ -226,7 +201,7 @@ function Comparador() {
                 ))}
               </ul>
               <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); accion(`/catalogo/productos/${encodeURIComponent(codigo)}/maestro`, { method: "POST", body: JSON.stringify({ maestro_codigo: vinculo.maestro.trim() }) }, "Vinculado al producto maestro."); }}>
-                <input value={vinculo.maestro} onChange={(e) => setVinculo({ ...vinculo, maestro: e.target.value })} placeholder="Código del producto maestro" required className="campo flex-1 text-sm" />
+                <div className="min-w-0 flex-1"><BuscadorProducto estado="todos" valor={vinculo.maestro} alCambiar={(v) => setVinculo((x) => ({ ...x, maestro: v }))} limpiarAlElegir={false} textoAlElegir={(p) => p.codigo} placeholder="Código o nombre del producto maestro" className="campo w-full text-sm" inputProps={{ required: true }} /></div>
                 <button type="submit" className="btn btn-secundario btn-sm">Unir a maestro</button>
               </form>
             </section>
@@ -248,7 +223,7 @@ function Comparador() {
                 </ul>
               ) : <p className="mt-2 text-sm text-slate-500">Sin equivalentes vinculados.</p>}
               <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); accion(`/catalogo/productos/${encodeURIComponent(codigo)}/equivalentes`, { method: "POST", body: JSON.stringify({ codigo: vinculo.equivalente.trim() }) }, "Equivalente vinculado."); }}>
-                <input value={vinculo.equivalente} onChange={(e) => setVinculo({ ...vinculo, equivalente: e.target.value })} placeholder="Código del equivalente" required className="campo flex-1 text-sm" />
+                <div className="min-w-0 flex-1"><BuscadorProducto estado="todos" valor={vinculo.equivalente} alCambiar={(v) => setVinculo((x) => ({ ...x, equivalente: v }))} limpiarAlElegir={false} textoAlElegir={(p) => p.codigo} placeholder="Código o nombre del equivalente" className="campo w-full text-sm" inputProps={{ required: true }} /></div>
                 <button type="submit" className="btn btn-secundario btn-sm">Vincular</button>
               </form>
             </section>

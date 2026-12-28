@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { BuscadorProducto } from "../../../components/BuscadoresAdmin";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const MAXIMO_BYTES = 4 * 1024 * 1024;
@@ -309,6 +310,12 @@ export default function AdminOfertasPage() {
               <label htmlFor="enlace-oferta" className="mb-1 block text-sm font-semibold text-slate-800">Enlace al tocar (opcional)</label>
               <input id="enlace-oferta" value={formulario.enlace} onChange={(e) => setFormulario({ ...formulario, enlace: e.target.value })} placeholder="/productos/EMYH1350 o /productos?categoria=Herramientas" className={campo} />
               <p className="mt-1 text-xs text-slate-500">Copiá la dirección desde la tienda, a partir de la barra. Ej.: /productos/EMYH1350</p>
+              <label htmlFor="producto-oferta" className="mb-1 mt-3 block text-xs font-semibold text-slate-700">…o elegí el producto del catálogo</label>
+              <BuscadorProducto
+                id="producto-oferta"
+                alElegir={(p) => setFormulario((f) => ({ ...f, enlace: `/productos/${encodeURIComponent(p.codigo)}`, titulo: f.titulo.trim() ? f.titulo : String(p.nombre || "").slice(0, 120) }))}
+                className={campo}
+              />
             </div>
             <div>
               <label htmlFor="desde-oferta" className="mb-1 block text-sm font-semibold text-slate-800">Mostrar desde</label>

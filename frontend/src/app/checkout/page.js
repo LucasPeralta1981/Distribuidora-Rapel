@@ -7,6 +7,7 @@ import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import { codigoError, medioInicial, nombreMedio, textoError } from "../../lib/etapa4.mjs";
 import PagoTransferencia from "../../components/PagoTransferencia";
 import { avisarCambioCarrito } from "../../lib/contadorCarrito";
+import { armarDireccionEnvio, datosCheckoutDesdePerfil, direccionCompleta } from "../../lib/autocompletar.mjs";
 
 // Si el backend todavía no tiene la Etapa 4, se ofrece lo de siempre.
 const METODOS_LEGADOS = [
@@ -47,7 +48,13 @@ export default function CheckoutPage() {
 
   const [medioPago, setMedioPago] = useState("EFECTIVO");
   const [tipoEntrega, setTipoEntrega] = useState("RETIRO");
-  const [direccionEnvio, setDireccionEnvio] = useState("");
+  // Dirección de entrega por partes (para que el navegador la autocomplete);
+  // la API la recibe como un solo texto.
+  const [domicilio, setDomicilio] = useState({ calle: "", localidad: "", provincia: "", codigo_postal: "" });
+  const direccionEnvio = armarDireccionEnvio(domicilio);
+  // Lo que ya se sabe del cliente logueado (GET /clientes/{email}).
+  const [perfil, setPerfil] = useState(null);
+  const [facturacion, setFacturacion] = useState({ nombre: "", cuit: "" });
   const [tarifaEnvio, setTarifaEnvio] = useState(null);
   const [metodos, setMetodos] = useState(null);
   const [cuentaCorriente, setCuentaCorriente] = useState(null);
@@ -116,6 +123,33 @@ export default function CheckoutPage() {
     return () => {
       activa = false;
       controller.abort();
+    };
+  }, [clienteEmail]);
+
+  // Autocompletar con los datos de la cuenta, sin pisar lo que ya se escribió.
+  useEffect(() => {
+    if (!clienteEmail) return undefined;
+    let activa = true;
+    authFetch(`${API_URL}/clientes/${encodeURIComponent(clienteEmail)}`)
+      .then(async (respuesta) => {
+        const datos = respuesta.ok ? await respuesta.json().catch(() => null) : null;
+        if (!activa || !datos) return;
+        const conocido = datosCheckoutDesdePerfil(datos);
+        setPerfil(conocido);
+        setFacturacion((actual) => ({
+          nombre: actual.nombre || conocido.nombre,
+          cuit: actual.cuit || conocido.cuit,
+        }));
+        setDomicilio((actual) => ({
+          calle: actual.calle || conocido.calle,
+          localidad: actual.localidad || conocido.localidad,
+          provincia: actual.provincia || conocido.provincia,
+          codigo_postal: actual.codigo_postal || conocido.codigo_postal,
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      activa = false;
     };
   }, [clienteEmail]);
 
@@ -196,7 +230,7 @@ export default function CheckoutPage() {
   }
 
   async function crearPedido() {
-    if (tipoEntrega === "ENVIO" && !direccionEnvio.trim()) {
+    if (tipoEntrega === "ENVIO" && !domicilio.calle.trim()) {
       setError("Ingresá la dirección de entrega para continuar.");
       return;
     }
@@ -220,6 +254,9 @@ export default function CheckoutPage() {
             cupon: carrito?.cupon || null,
             tipo_entrega: tipoEntrega,
             direccion_envio: tipoEntrega === "ENVIO" ? direccionEnvio.trim() : null,
+            nombre_facturacion: facturacion.nombre.trim() || null,
+            dni_cuit: facturacion.cuit.trim() || null,
+            direccion_facturacion: (perfil && direccionCompleta({ direccion: perfil.calle, localidad: perfil.localidad, provincia: perfil.provincia })) || null,
           }),
         }
       );
@@ -534,6 +571,27 @@ export default function CheckoutPage() {
 
             </div>
 
+            {/* DATOS DEL CLIENTE (autocompletados desde la cuenta) */}
+
+            <div className="rounded-xl bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-bold">Tus datos</h2>
+              <p className="mt-2 text-sm text-gray-500">Los completamos con los datos de tu cuenta. Podés corregirlos para la factura.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="block text-sm font-medium text-slate-700">{perfil?.empresa ? "Nombre o razón social" : "Nombre y apellido"}
+                  <input maxLength={120} name="name" autoComplete={perfil?.empresa ? "organization" : "name"} value={facturacion.nombre} onChange={(e) => setFacturacion((f) => ({ ...f, nombre: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Para el comprobante" />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">DNI / CUIT (opcional)
+                  <input maxLength={13} name="dni-cuit" autoComplete="off" inputMode="numeric" value={facturacion.cuit} onChange={(e) => setFacturacion((f) => ({ ...f, cuit: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="20-12345678-6" />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">Email
+                  <input type="email" name="email" autoComplete="email" value={clienteEmail} readOnly className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 text-slate-600" />
+                </label>
+                <label className="block text-sm font-medium text-slate-700">Teléfono
+                  <input type="tel" name="tel" autoComplete="tel" value={perfil?.telefono || ""} readOnly placeholder="Sin teléfono en tu cuenta" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-slate-50 text-slate-600" />
+                </label>
+              </div>
+            </div>
+
             {/* ENTREGA */}
 
             <div className="rounded-xl bg-white p-6 shadow-sm">
@@ -549,7 +607,24 @@ export default function CheckoutPage() {
                   <span><strong className="block">Envío a domicilio</strong><span className="text-sm text-gray-500">{tarifaEnvio?.activa ? `Tarifa fija: $${Number(tarifaEnvio.monto).toLocaleString("es-AR")}` : "Disponible cuando R.A.P.E.L configure la tarifa."}</span></span>
                 </label>
               </div>
-              {tipoEntrega === "ENVIO" && <label className="mt-4 block text-sm font-medium text-slate-700">Dirección de entrega<input required maxLength={300} autoComplete="street-address" value={direccionEnvio} onChange={(e) => setDireccionEnvio(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Calle, número, localidad y provincia" /></label>}
+              {tipoEntrega === "ENVIO" && (
+                <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <legend className="sr-only">Dirección de entrega</legend>
+                  <label className="block text-sm font-medium text-slate-700 sm:col-span-2">Calle y número
+                    <input required maxLength={200} name="street-address" autoComplete="shipping street-address" value={domicilio.calle} onChange={(e) => setDomicilio((d) => ({ ...d, calle: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Ej.: Los Crespones 2848" />
+                  </label>
+                  <label className="block text-sm font-medium text-slate-700">Localidad
+                    <input maxLength={60} name="address-level2" autoComplete="shipping address-level2" value={domicilio.localidad} onChange={(e) => setDomicilio((d) => ({ ...d, localidad: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Ej.: Tandil" />
+                  </label>
+                  <label className="block text-sm font-medium text-slate-700">Provincia
+                    <input maxLength={40} name="address-level1" autoComplete="shipping address-level1" value={domicilio.provincia} onChange={(e) => setDomicilio((d) => ({ ...d, provincia: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Ej.: Buenos Aires" />
+                  </label>
+                  <label className="block text-sm font-medium text-slate-700">Código postal
+                    <input maxLength={10} name="postal-code" autoComplete="shipping postal-code" inputMode="text" value={domicilio.codigo_postal} onChange={(e) => setDomicilio((d) => ({ ...d, codigo_postal: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Ej.: 7000" />
+                  </label>
+                  {perfil?.telefono && <p className="self-end text-xs text-slate-500 sm:pb-2">Te avisamos al {perfil.telefono}.</p>}
+                </fieldset>
+              )}
             </div>
 
             {/* MEDIO DE PAGO */}
