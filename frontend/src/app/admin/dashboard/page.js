@@ -189,6 +189,13 @@ export default function AdminDashboard() {
           )}
         </section>
         
+        <div className="mb-8 flex flex-wrap gap-2" aria-label="Accesos rápidos">
+          <Link href="/admin/productos" className="btn btn-primario btn-sm">Editar productos y precios</Link>
+          <Link href="/admin/pedidos" className="btn btn-secundario btn-sm">Ver pedidos</Link>
+          <Link href="/admin/presupuestos" className="btn btn-secundario btn-sm">Armar presupuesto</Link>
+          <Link href="/admin/configuracion" className="btn btn-secundario btn-sm">WhatsApp y videos</Link>
+        </div>
+
         <div className="mb-8">
           <h2 className="text-xl font-semibold mb-4">Cargar nuevo producto</h2>
           {mensaje && <p role={mensaje.includes("❌") ? "alert" : "status"} aria-live="polite" className={`mb-4 ${mensaje.includes("✅") ? "text-green-600" : "text-red-600"}`}>{mensaje}</p>}
@@ -326,13 +333,7 @@ export default function AdminDashboard() {
             </div>
           )}
         </div>
-        
-        <div className="mt-6 flex flex-wrap gap-2">
-          <Link href="/admin/productos" className="btn btn-primario btn-sm">Editar productos y precios</Link>
-          <Link href="/admin/pedidos" className="btn btn-secundario btn-sm">Ver pedidos</Link>
-          <Link href="/admin/presupuestos" className="btn btn-secundario btn-sm">Armar presupuesto</Link>
-          <Link href="/admin/configuracion" className="btn btn-secundario btn-sm">WhatsApp y videos</Link>
-        </div>
+
       </div>
     </div>
   );
