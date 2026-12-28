@@ -10,6 +10,8 @@ import { useAgregarAlCarrito } from "../../lib/useAgregarAlCarrito";
 import { registrarActividad } from "../../lib/actividad";
 import Aviso from "../../components/Aviso";
 import TarjetaProducto, { GrillaProductos } from "../../components/TarjetaProducto";
+import FilaMarcas from "../../components/FilaMarcas";
+import { marcasParaFila } from "../../lib/filaMarcas.mjs";
 
 const ESPERA_BUSQUEDA = 400;
 
@@ -42,7 +44,8 @@ function CatalogoProductos() {
     pedirListado(estado, { pagina: 1, limite: POR_PAGINA_TIENDA }, controlador.signal)
       .then((datos) => {
         setResultado({ clave, ...datos });
-        if (datos.facetas) setFacetas(datos.facetas);
+        // Se recuerda de qué rubro son, para no mostrar marcas de otro mientras carga.
+        if (datos.facetas) setFacetas({ ...datos.facetas, rubro: estado.categoria });
         setError({ clave, texto: "" });
       })
       .catch((err) => {
@@ -95,12 +98,21 @@ function CatalogoProductos() {
 
   const { buscar, categoria, subcategoria, marca, orden, disponible } = estado;
   const hayFiltros = hayFiltrosActivos(estado);
-  const titulo = buscar ? `Resultados para “${buscar}”` : subcategoria || categoria || (marca ? marca : "Todos los productos");
+  const titulo = buscar
+    ? `Resultados para “${buscar}”`
+    : [subcategoria || categoria, marca].filter(Boolean).join(" ") || "Todos los productos";
   const total = actual?.total ?? 0;
-  const items = actual?.items ?? [];
+  // Mientras llega el filtro nuevo (p. ej. al tocar una marca) quedan a la vista
+  // los productos anteriores, atenuados: la página no salta ni pierde la posición.
+  const anteriores = cargando && resultado ? resultado.items : null;
+  const items = actual?.items ?? anteriores ?? [];
   const categorias = facetas?.categorias ?? [];
   const marcas = facetas?.marcas ?? [];
   const subcategorias = facetas?.subcategorias ?? [];
+  // En Lubricantes, Neumáticos, etc. la marca se elige en la fila de arriba;
+  // entonces el filtro de marca de la barra lateral no se repite.
+  const filaMarcas = facetas?.rubro === categoria ? marcasParaFila(categoria, marcas, marca) : null;
+  const elegirMarca = useCallback((valor) => navegar({ marca: valor }), [navegar]);
 
   const limpiar = () => router.replace(urlTienda(ESTADO_VACIO), { scroll: false });
   const buscarTexto = useCallback((texto) => navegar({ buscar: texto }), [navegar]);
@@ -150,7 +162,7 @@ function CatalogoProductos() {
                 ))}
               </BloqueFiltro>
             )}
-            {marcas.length > 0 && (
+            {marcas.length > 0 && !filaMarcas && (
               <BloqueFiltro titulo="Marcas">
                 <BotonFiltro activo={!marca} onClick={() => navegar({ marca: "" })}>Todas</BotonFiltro>
                 {marcas.map(({ valor, cantidad }) => (
@@ -171,6 +183,8 @@ function CatalogoProductos() {
         </aside>
 
         <section aria-label="Listado de productos">
+          {filaMarcas && <FilaMarcas marcas={filaMarcas} elegida={marca} onElegir={elegirMarca} />}
+
           {/* Barra de herramientas */}
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 sm:p-2.5">
             <CajaBusqueda inicial={buscar} onBuscar={buscarTexto} />
@@ -182,7 +196,7 @@ function CatalogoProductos() {
                 {categorias.map(({ valor }) => <option key={valor} value={valor}>{valor}</option>)}
               </select>
             </label>
-            {marcas.length > 0 && (
+            {marcas.length > 0 && !filaMarcas && (
               <label className="lg:hidden">
                 <span className="sr-only">Marca</span>
                 <select value={marca} onChange={(e) => navegar({ marca: e.target.value })} className="campo h-9 min-h-0 w-auto py-1 text-sm">
@@ -212,7 +226,7 @@ function CatalogoProductos() {
 
           {textoError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{textoError}</div>}
 
-          {cargando ? (
+          {cargando && !anteriores?.length ? (
             <GrillaProductos>
               {Array.from({ length: 10 }, (_, i) => (
                 <div key={i} className="aspect-[3/5] animate-pulse rounded-xl border border-slate-200/70 bg-white" />
@@ -226,6 +240,7 @@ function CatalogoProductos() {
             </div>
           ) : (
             <>
+              <div aria-busy={cargando} className={cargando ? "pointer-events-none opacity-50 transition-opacity" : "transition-opacity"}>
               <GrillaProductos>
                 {items.map((producto) => (
                   <TarjetaProducto
@@ -237,6 +252,7 @@ function CatalogoProductos() {
                   />
                 ))}
               </GrillaProductos>
+              </div>
               {actual?.hayMas && (
                 <div ref={centinela} className="mt-6 flex flex-col items-center gap-2">
                   <p className="text-xs text-slate-500">
