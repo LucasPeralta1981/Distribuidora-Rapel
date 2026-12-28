@@ -4,6 +4,14 @@ import { useRouter } from "next/navigation";
 import { rutaFacturaPedido } from "../../../lib/etapa1.mjs";
 import { motivoValido } from "../../../lib/etapa4.mjs";
 import CampoPassword from "../../../components/CampoPassword";
+import {
+  colorEstadoPedido,
+  combinarParaPreparar,
+  esPagadoParaPreparar,
+  esParaPreparar,
+  ordenarParaPreparar,
+  textoEstadoPedido,
+} from "../../../lib/pedidosAdmin.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -29,21 +37,39 @@ export default function AdminPedidosPage() {
       default: endpoint = "/admin/pedidos";
     }
 
-    try {
-      const res = await fetch(`${API_URL}${endpoint}`, {
-        headers: { 
+    const pedir = async (ruta) => {
+      const res = await fetch(`${API_URL}${ruta}`, {
+        headers: {
           "Authorization": `Bearer ${token}`,
           "Content-Type": "application/json"
         },
         signal,
       });
-
       const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        if (!Array.isArray(data)) throw new Error("El servidor devolvió los pedidos en un formato inesperado.");
-        setPedidos(data);
+      if (!res.ok) {
+        const error = new Error(data.detail || "No se pudieron cargar los pedidos.");
+        error.status = res.status;
+        throw error;
+      }
+      if (!Array.isArray(data)) throw new Error("El servidor devolvió los pedidos en un formato inesperado.");
+      return data;
+    };
+
+    try {
+      if (estado === "pendientes") {
+        // Pendientes + pagados (Mercado Pago, transferencia aprobada), pagados primero.
+        let lista;
+        try {
+          lista = await pedir("/admin/pedidos/para-preparar");
+        } catch (err) {
+          if (err.status !== 404) throw err;
+          // Servidor anterior: suma los pagados desde el listado completo.
+          const [pendientes, todos] = await Promise.all([pedir(endpoint), pedir("/admin/pedidos").catch(() => [])]);
+          lista = combinarParaPreparar(pendientes, todos);
+        }
+        setPedidos(ordenarParaPreparar(lista.filter(esParaPreparar)));
       } else {
-        throw new Error(data.detail || "No se pudieron cargar los pedidos.");
+        setPedidos(await pedir(endpoint));
       }
     } catch (err) {
       if (err.name === "AbortError") return;
@@ -143,29 +169,9 @@ export default function AdminPedidosPage() {
   };
 
 
-  // Formatear estado para mostrar en la tabla
-  const obtenerEstadoTexto = (estado) => {
-    switch(String(estado || "").toUpperCase()) {
-      case "PENDIENTE": return "Pendiente";
-      case "PREPARANDO": return "Preparando";
-      case "DESPACHADO": return "Despachado";
-      case "ENTREGADO": return "Entregado";
-      case "CANCELADO": return "Cancelado";
-      default: return estado || "Sin estado";
-    }
-  };
-
-  // Colores para los estados
-  const obtenerColorEstado = (estado) => {
-    switch(String(estado || "").toUpperCase()) {
-      case "PENDIENTE": return "bg-yellow-100 text-yellow-800 border-yellow-300";
-      case "PREPARANDO": return "bg-blue-100 text-blue-800 border-blue-300";
-      case "DESPACHADO": return "bg-purple-100 text-purple-800 border-purple-300";
-      case "ENTREGADO": return "bg-green-100 text-green-800 border-green-300";
-      case "CANCELADO": return "bg-red-100 text-red-800 border-red-300";
-      default: return "bg-gray-100 text-gray-800 border-gray-300";
-    }
-  };
+  // Formatear estado y color para mostrar en la tabla
+  const obtenerEstadoTexto = textoEstadoPedido;
+  const obtenerColorEstado = colorEstadoPedido;
 
   return (
     <div className="min-h-screen bg-[#f5f7fa] p-4 sm:p-6">
@@ -209,7 +215,7 @@ export default function AdminPedidosPage() {
           <h2 className="text-lg font-semibold text-gray-700 mb-3">Filtrar por estado</h2>
           <div className="flex gap-2 flex-wrap">
             {[
-              { id: "pendientes", label: "Pendientes" },
+              { id: "pendientes", label: "Pendientes y pagados" },
               { id: "preparando", label: "Preparando" },
               { id: "despachados", label: "Despachados" },
               { id: "entregados", label: "Entregados" },
@@ -271,7 +277,7 @@ export default function AdminPedidosPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {pedidos.map((pedido) => (
-                    <tr key={pedido._id} className="hover:bg-gray-50 transition">
+                    <tr key={pedido._id} className={`transition ${esPagadoParaPreparar(pedido) ? "bg-emerald-50 hover:bg-emerald-100 border-l-4 border-l-emerald-500" : "hover:bg-gray-50"}`}>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                         #{pedido._id}
                       </td>
@@ -293,7 +299,7 @@ export default function AdminPedidosPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm space-x-2">
                         {/* Botones dinámicos según el estado actual */}
-                        {pedido.estado === "PENDIENTE" && (
+                        {esParaPreparar(pedido) && (
                           <button 
                             type="button"
                             onClick={() => cambiarEstado(pedido._id, "preparar")}

@@ -18,6 +18,10 @@ class RegistrarPago(BaseModel):
     referencia: str = Field(default="", max_length=120)
 
 
+# Pedidos que todavía hay que preparar: los pendientes y los ya pagados
+# (Mercado Pago o transferencia aprobada marcan el pedido como PAGADO).
+ESTADOS_PARA_PREPARAR = ["PENDIENTE", "PAGADO"]
+
 MEDIOS_PAGO_MANUAL = {"EFECTIVO", "TRANSFERENCIA", "MERCADOPAGO", "TARJETA", "CUENTA_CORRIENTE", "OTRO"}
 MOTIVO_MINIMO = 5
 
@@ -49,7 +53,7 @@ def dashboard_admin():
 
     pedidos_pendientes = db.pedidos.count_documents(
         {
-            "estado": "PENDIENTE"
+            "estado": {"$in": ESTADOS_PARA_PREPARAR}
         }
     )
 
@@ -138,7 +142,7 @@ def pedidos_pendientes():
 
     for pedido in db.pedidos.find(
         {
-            "estado": "PENDIENTE"
+            "estado": {"$in": ESTADOS_PARA_PREPARAR}
         }
     ):
 
@@ -151,6 +155,13 @@ def pedidos_pendientes():
         )
 
     return pedidos
+
+
+# Mismo listado con otro nombre: el panel lo usa para saber si el servidor ya
+# incluye los pedidos pagados (si da 404, el panel los suma por su cuenta).
+@router.get("/pedidos/para-preparar")
+def pedidos_para_preparar():
+    return pedidos_pendientes()
 
 
 # ==========================================
