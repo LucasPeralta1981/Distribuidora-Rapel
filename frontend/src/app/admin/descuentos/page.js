@@ -1,7 +1,8 @@
 "use client";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { pedidoAdmin } from "../../../lib/admin";
 import { fechaCorta, porcentaje } from "../../../lib/etapa2.mjs";
+import { valoresFaceta } from "../../../lib/paginacion.mjs";
 import { AvisoAdmin, EncabezadoAdmin, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
 
 const TIPOS = [["cliente", "Cliente"], ["marca", "Marca"], ["categoria", "Rubro / línea"]];
@@ -9,22 +10,18 @@ const VACIO = { tipo: "marca", valor: "", porcentaje: "", acumulable: false, cli
 
 export default function DescuentosPage() {
   const [descuentos, setDescuentos] = useState([]);
-  const [productos, setProductos] = useState([]);
+  const [opciones, setOpciones] = useState({ marca: [], categoria: [] });
   const [form, setForm] = useState(VACIO);
   const [aviso, setAviso] = useState(null);
 
   const cargar = useCallback(async () => {
-    const [d, p] = await Promise.all([pedidoAdmin("/descuentos/"), pedidoAdmin("/productos/")]);
+    // Marcas y rubros salen de un resumen del servidor (no se baja el catálogo).
+    const [d, p] = await Promise.all([pedidoAdmin("/descuentos/"), pedidoAdmin("/productos/admin/opciones")]);
     if (d.ok) setDescuentos(d.datos);
     else setAviso({ tipo: "error", texto: errorAdmin(d, "No se pudieron cargar los descuentos.") });
-    if (p.ok && Array.isArray(p.datos)) setProductos(p.datos);
+    if (p.ok && p.datos) setOpciones({ marca: valoresFaceta(p.datos.marcas), categoria: valoresFaceta(p.datos.categorias) });
   }, []);
   useCargaAdmin(cargar);
-
-  const opciones = useMemo(() => {
-    const unicos = (campo) => [...new Set(productos.map((p) => (p[campo] || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
-    return { marca: unicos("marca"), categoria: unicos("categoria") };
-  }, [productos]);
 
   const campo = (clave) => (e) => setForm({ ...form, [clave]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 

@@ -1,17 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { filtrarProductos, marcaVisible } from "../../lib/catalogo.mjs";
-import { API_URL, getCurrentUser } from "../../lib/api";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pedirListado } from "../../lib/listado";
+import { ESTADO_VACIO, POR_PAGINA_TIENDA, agregarPagina, estadoDesdeUrl, hayFiltrosActivos, urlTienda } from "../../lib/paginacion.mjs";
 import { useConfiguracionPublica } from "../../lib/configuracion";
 import { useAgregarAlCarrito } from "../../lib/useAgregarAlCarrito";
 import { registrarActividad } from "../../lib/actividad";
 import Aviso from "../../components/Aviso";
 import TarjetaProducto, { GrillaProductos } from "../../components/TarjetaProducto";
 
-const POR_PAGINA = 40;
+const ESPERA_BUSQUEDA = 400;
 
 export default function ProductosPage() {
   return (
@@ -21,108 +21,89 @@ export default function ProductosPage() {
   );
 }
 
+// Los filtros viven en la URL (/productos?categoria=...&marca=...&buscar=...):
+// el enlace se puede compartir y el botón "atrás" funciona. Cada cambio pide
+// al servidor sólo la primera página; el resto llega al bajar (scroll infinito).
 function CatalogoProductos() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const [productos, setProductos] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const controlador = new AbortController();
-    const usuario = getCurrentUser();
-    const headers = usuario?.token ? { Authorization: `Bearer ${usuario.token}` } : undefined;
-    fetch(`${API_URL}/productos/`, { headers, signal: controlador.signal })
-      .then(async (respuesta) => {
-        if (!respuesta.ok) throw new Error("No se pudieron obtener los productos");
-        return respuesta.json();
-      })
-      .then((datos) => setProductos(Array.isArray(datos) ? datos : []))
-      .catch((err) => {
-        if (err.name !== "AbortError") {
-          console.error("Error cargando productos:", err);
-          setError("No se pudieron cargar los productos. Probá de nuevo en unos minutos.");
-        }
-      })
-      .finally(() => {
-        if (!controlador.signal.aborted) setCargando(false);
-      });
-    return () => controlador.abort();
-  }, []);
-
-  // Al cambiar la búsqueda o la categoría desde el encabezado, el listado se reinicia.
-  const clave = `${searchParams.get("buscar") || ""}|${searchParams.get("categoria") || ""}|${searchParams.get("marca") || ""}`;
-  return (
-    <Listado
-      key={clave}
-      productos={productos}
-      cargando={cargando}
-      error={error}
-      busquedaInicial={searchParams.get("buscar") || ""}
-      categoriaInicial={searchParams.get("categoria") || ""}
-      marcaInicial={searchParams.get("marca") || ""}
-    />
-  );
-}
-
-function contar(lista, obtener) {
-  const mapa = new Map();
-  for (const item of lista) {
-    const valor = obtener(item);
-    if (!valor) continue;
-    mapa.set(valor, (mapa.get(valor) || 0) + 1);
-  }
-  return [...mapa.entries()].sort((a, b) => a[0].localeCompare(b[0], "es"));
-}
-
-function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial, marcaInicial }) {
-  const [busqueda, setBusqueda] = useState(busquedaInicial);
-  const [categoria, setCategoria] = useState(categoriaInicial);
-  const [marca, setMarca] = useState(marcaInicial);
-  const [soloConStock, setSoloConStock] = useState(false);
-  const [orden, setOrden] = useState("relevancia");
-  const [visibles, setVisibles] = useState(POR_PAGINA);
+  const clave = searchParams.toString();
+  const estado = useMemo(() => estadoDesdeUrl(new URLSearchParams(clave)), [clave]);
+  const [resultado, setResultado] = useState(null);
+  const [facetas, setFacetas] = useState(null);
+  const [error, setError] = useState({ clave: "", texto: "" });
+  const [cargandoMas, setCargandoMas] = useState(false);
+  const pidiendoMas = useRef(false);
   const { agregar, agregando, aviso, cerrarAviso } = useAgregarAlCarrito();
   const configuracion = useConfiguracionPublica();
 
-  const catalogo = useMemo(
-    () => productos.filter((producto) => producto.categoria && producto.categoria !== "string"),
-    [productos]
-  );
-  const categorias = useMemo(() => contar(catalogo, (producto) => producto.categoria), [catalogo]);
-  const marcas = useMemo(
-    () => contar(catalogo.filter((producto) => !categoria || producto.categoria === categoria), marcaVisible),
-    [catalogo, categoria]
-  );
-
-  const productosFiltrados = useMemo(
-    () => filtrarProductos(catalogo, { busqueda, categoria, marca, soloConStock, orden }),
-    [busqueda, catalogo, categoria, marca, orden, soloConStock]
-  );
-
-  // Registra la búsqueda cuando el usuario deja de escribir (sin bloquear nada).
   useEffect(() => {
-    const termino = busqueda.trim();
-    if (termino.length < 2) return undefined;
-    const temporizador = window.setTimeout(() => registrarActividad("busqueda", { termino }), 1200);
-    return () => window.clearTimeout(temporizador);
-  }, [busqueda]);
+    const controlador = new AbortController();
+    pedirListado(estado, { pagina: 1, limite: POR_PAGINA_TIENDA }, controlador.signal)
+      .then((datos) => {
+        setResultado({ clave, ...datos });
+        if (datos.facetas) setFacetas(datos.facetas);
+        setError({ clave, texto: "" });
+      })
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        console.error("Error cargando productos:", err);
+        setError({ clave, texto: "No se pudieron cargar los productos. Probá de nuevo en unos minutos." });
+      });
+    return () => controlador.abort();
+  }, [clave, estado]);
 
-  const hayFiltros = busqueda || categoria || marca || soloConStock || orden !== "relevancia";
-  const titulo = busqueda ? `Resultados para “${busqueda}”` : categoria || (marca ? marca : "Todos los productos");
+  const actual = resultado?.clave === clave ? resultado : null;
+  const textoError = error.clave === clave ? error.texto : "";
+  const cargando = !actual && !textoError;
 
-  function limpiar() {
-    setBusqueda("");
-    setCategoria("");
-    setMarca("");
-    setSoloConStock(false);
-    setOrden("relevancia");
-    setVisibles(POR_PAGINA);
-  }
+  const navegar = useCallback(
+    (cambios) => router.replace(urlTienda({ ...estado, ...cambios }), { scroll: false }),
+    [estado, router]
+  );
 
-  const cambiar = (setter) => (valor) => {
-    setter(valor);
-    setVisibles(POR_PAGINA);
-  };
+  const cargarMas = useCallback(async () => {
+    if (!actual?.hayMas || pidiendoMas.current) return;
+    pidiendoMas.current = true;
+    setCargandoMas(true);
+    try {
+      const siguiente = await pedirListado(estado, { pagina: actual.pagina + 1, limite: POR_PAGINA_TIENDA, facetas: false });
+      setResultado((previo) =>
+        previo?.clave === clave
+          ? { ...previo, items: agregarPagina(previo.items, siguiente.items), pagina: siguiente.pagina, hayMas: siguiente.hayMas, total: siguiente.total }
+          : previo
+      );
+    } catch (err) {
+      console.error("Error cargando más productos:", err);
+    } finally {
+      pidiendoMas.current = false;
+      setCargandoMas(false);
+    }
+  }, [actual, clave, estado]);
+
+  // Scroll infinito: al acercarse al final se pide la página siguiente.
+  const centinela = useRef(null);
+  useEffect(() => {
+    const nodo = centinela.current;
+    if (!nodo || typeof IntersectionObserver === "undefined") return undefined;
+    const observador = new IntersectionObserver((entradas) => {
+      if (entradas.some((e) => e.isIntersecting)) cargarMas();
+    }, { rootMargin: "600px 0px" });
+    observador.observe(nodo);
+    return () => observador.disconnect();
+  }, [cargarMas]);
+
+  const { buscar, categoria, subcategoria, marca, orden, disponible } = estado;
+  const hayFiltros = hayFiltrosActivos(estado);
+  const titulo = buscar ? `Resultados para “${buscar}”` : subcategoria || categoria || (marca ? marca : "Todos los productos");
+  const total = actual?.total ?? 0;
+  const items = actual?.items ?? [];
+  const categorias = facetas?.categorias ?? [];
+  const marcas = facetas?.marcas ?? [];
+  const subcategorias = facetas?.subcategorias ?? [];
+
+  const limpiar = () => router.replace(urlTienda(ESTADO_VACIO), { scroll: false });
+  const buscarTexto = useCallback((texto) => navegar({ buscar: texto }), [navegar]);
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -142,7 +123,7 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
         <div>
           <h1 className="text-2xl font-bold text-slate-900 sm:text-[1.75rem]">{titulo}</h1>
           <p aria-live="polite" className="mt-0.5 text-sm text-slate-500">
-            {cargando ? "Cargando…" : `${productosFiltrados.length.toLocaleString("es-AR")} ${productosFiltrados.length === 1 ? "producto" : "productos"}`}
+            {cargando ? "Cargando…" : `${total.toLocaleString("es-AR")} ${total === 1 ? "producto" : "productos"}`}
           </p>
         </div>
       </div>
@@ -152,55 +133,68 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
         <aside aria-label="Filtros" className="hidden lg:block">
           <div className="sticky top-36 space-y-6 text-sm">
             <BloqueFiltro titulo="Categorías">
-              <BotonFiltro activo={!categoria} onClick={() => { cambiar(setCategoria)(""); setMarca(""); }}>Todas</BotonFiltro>
-              {categorias.map(([nombre, cantidad]) => (
-                <BotonFiltro key={nombre} activo={categoria === nombre} onClick={() => { cambiar(setCategoria)(nombre); setMarca(""); }} cantidad={cantidad}>
-                  {nombre}
+              <BotonFiltro activo={!categoria} onClick={() => navegar({ categoria: "", subcategoria: "", marca: "" })}>Todas</BotonFiltro>
+              {categorias.map(({ valor, cantidad }) => (
+                <BotonFiltro key={valor} activo={categoria === valor} onClick={() => navegar({ categoria: valor, subcategoria: "", marca: "" })} cantidad={cantidad}>
+                  {valor}
                 </BotonFiltro>
               ))}
             </BloqueFiltro>
+            {categoria && subcategorias.length > 1 && (
+              <BloqueFiltro titulo="Rubro">
+                <BotonFiltro activo={!subcategoria} onClick={() => navegar({ subcategoria: "" })}>Todos</BotonFiltro>
+                {subcategorias.map(({ valor, cantidad }) => (
+                  <BotonFiltro key={valor} activo={subcategoria === valor} onClick={() => navegar({ subcategoria: valor })} cantidad={cantidad}>
+                    {valor}
+                  </BotonFiltro>
+                ))}
+              </BloqueFiltro>
+            )}
             {marcas.length > 0 && (
               <BloqueFiltro titulo="Marcas">
-                <BotonFiltro activo={!marca} onClick={() => cambiar(setMarca)("")}>Todas</BotonFiltro>
-                {marcas.map(([nombre, cantidad]) => (
-                  <BotonFiltro key={nombre} activo={marca === nombre} onClick={() => cambiar(setMarca)(nombre)} cantidad={cantidad}>
-                    {nombre}
+                <BotonFiltro activo={!marca} onClick={() => navegar({ marca: "" })}>Todas</BotonFiltro>
+                {marcas.map(({ valor, cantidad }) => (
+                  <BotonFiltro key={valor} activo={marca.toLowerCase() === valor.toLowerCase()} onClick={() => navegar({ marca: valor })} cantidad={cantidad}>
+                    {valor}
                   </BotonFiltro>
                 ))}
               </BloqueFiltro>
             )}
             <BloqueFiltro titulo="Disponibilidad">
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-slate-700">
-                <input type="checkbox" checked={soloConStock} onChange={(e) => cambiar(setSoloConStock)(e.target.checked)} className="h-4 w-4 accent-[#28499a]" />
+                <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#28499a]" />
                 Solo disponibles para comprar
               </label>
             </BloqueFiltro>
+            <RangoPrecio key={`${estado.precio_min}|${estado.precio_max}`} estado={estado} onAplicar={navegar} />
           </div>
         </aside>
 
         <section aria-label="Listado de productos">
           {/* Barra de herramientas */}
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-white p-2 sm:p-2.5">
-            <label className="relative min-w-0 flex-1 basis-full sm:basis-60">
-              <span className="sr-only">Filtrar dentro del listado</span>
-              <input
-                type="search"
-                value={busqueda}
-                onChange={(e) => cambiar(setBusqueda)(e.target.value)}
-                placeholder="Filtrar por nombre, marca o código"
-                className="campo h-9 min-h-0 rounded-lg text-sm"
-              />
-            </label>
+            <CajaBusqueda inicial={buscar} onBuscar={buscarTexto} />
             <label className="lg:hidden">
               <span className="sr-only">Categoría</span>
-              <select value={categoria} onChange={(e) => { cambiar(setCategoria)(e.target.value); setMarca(""); }} className="campo h-9 min-h-0 w-auto py-1 text-sm">
+              <select value={categoria} onChange={(e) => navegar({ categoria: e.target.value, subcategoria: "", marca: "" })} className="campo h-9 min-h-0 w-auto py-1 text-sm">
                 <option value="">Todas las categorías</option>
-                {categorias.map(([nombre]) => <option key={nombre} value={nombre}>{nombre}</option>)}
+                {categoria && !categorias.some((c) => c.valor === categoria) && <option value={categoria}>{categoria}</option>}
+                {categorias.map(({ valor }) => <option key={valor} value={valor}>{valor}</option>)}
               </select>
             </label>
+            {marcas.length > 0 && (
+              <label className="lg:hidden">
+                <span className="sr-only">Marca</span>
+                <select value={marca} onChange={(e) => navegar({ marca: e.target.value })} className="campo h-9 min-h-0 w-auto py-1 text-sm">
+                  <option value="">Todas las marcas</option>
+                  {marca && !marcas.some((m) => m.valor === marca) && <option value={marca}>{marca}</option>}
+                  {marcas.map(({ valor }) => <option key={valor} value={valor}>{valor}</option>)}
+                </select>
+              </label>
+            )}
             <label>
               <span className="sr-only">Ordenar por</span>
-              <select value={orden} onChange={(e) => setOrden(e.target.value)} className="campo h-9 min-h-0 w-auto py-1 text-sm">
+              <select value={orden} onChange={(e) => navegar({ orden: e.target.value })} className="campo h-9 min-h-0 w-auto py-1 text-sm">
                 <option value="relevancia">Más relevantes</option>
                 <option value="precio-asc">Menor precio</option>
                 <option value="precio-desc">Mayor precio</option>
@@ -208,7 +202,7 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
               </select>
             </label>
             <label className="flex items-center gap-2 px-1 text-sm text-slate-700 lg:hidden">
-              <input type="checkbox" checked={soloConStock} onChange={(e) => cambiar(setSoloConStock)(e.target.checked)} className="h-4 w-4 accent-[#28499a]" />
+              <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#28499a]" />
               Disponibles
             </label>
             {hayFiltros && (
@@ -216,7 +210,7 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
             )}
           </div>
 
-          {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+          {textoError && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{textoError}</div>}
 
           {cargando ? (
             <GrillaProductos>
@@ -224,7 +218,7 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
                 <div key={i} className="aspect-[3/5] animate-pulse rounded-xl border border-slate-200/70 bg-white" />
               ))}
             </GrillaProductos>
-          ) : !error && productosFiltrados.length === 0 ? (
+          ) : !textoError && items.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
               <h2 className="text-lg font-semibold text-slate-900">No encontramos productos</h2>
               <p className="mt-1 text-sm text-slate-500">Probá con otro nombre, código o categoría.</p>
@@ -233,7 +227,7 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
           ) : (
             <>
               <GrillaProductos>
-                {productosFiltrados.slice(0, visibles).map((producto) => (
+                {items.map((producto) => (
                   <TarjetaProducto
                     key={producto._id || producto.codigo}
                     producto={producto}
@@ -243,13 +237,13 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
                   />
                 ))}
               </GrillaProductos>
-              {productosFiltrados.length > visibles && (
-                <div className="mt-6 flex flex-col items-center gap-2">
+              {actual?.hayMas && (
+                <div ref={centinela} className="mt-6 flex flex-col items-center gap-2">
                   <p className="text-xs text-slate-500">
-                    Mostrando {visibles.toLocaleString("es-AR")} de {productosFiltrados.length.toLocaleString("es-AR")}
+                    Mostrando {items.length.toLocaleString("es-AR")} de {total.toLocaleString("es-AR")}
                   </p>
-                  <button type="button" onClick={() => setVisibles((v) => v + POR_PAGINA)} className="btn btn-secundario">
-                    Mostrar más productos
+                  <button type="button" onClick={cargarMas} disabled={cargandoMas} className="btn btn-secundario">
+                    {cargandoMas ? "Cargando…" : "Mostrar más productos"}
                   </button>
                 </div>
               )}
@@ -260,6 +254,65 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
 
       <Aviso aviso={aviso} onCerrar={cerrarAviso} />
     </main>
+  );
+}
+
+// Busca en el servidor cuando el usuario deja de escribir.
+function CajaBusqueda({ inicial, onBuscar }) {
+  const [texto, setTexto] = useState(inicial);
+  const [previo, setPrevio] = useState(inicial);
+  // Si la búsqueda cambia desde afuera (encabezado, "Limpiar filtros"), se refleja acá
+  // sin pisar lo que el usuario está escribiendo.
+  if (previo !== inicial) {
+    setPrevio(inicial);
+    if (inicial !== texto.trim()) setTexto(inicial);
+  }
+
+  useEffect(() => {
+    const termino = texto.trim();
+    if (termino === inicial.trim()) return undefined;
+    const temporizador = window.setTimeout(() => onBuscar(termino), ESPERA_BUSQUEDA);
+    return () => window.clearTimeout(temporizador);
+  }, [inicial, onBuscar, texto]);
+
+  // Registra la búsqueda cuando el usuario deja de escribir (sin bloquear nada).
+  useEffect(() => {
+    const termino = texto.trim();
+    if (termino.length < 2) return undefined;
+    const temporizador = window.setTimeout(() => registrarActividad("busqueda", { termino }), 1200);
+    return () => window.clearTimeout(temporizador);
+  }, [texto]);
+
+  return (
+    <label className="relative min-w-0 flex-1 basis-full sm:basis-60">
+      <span className="sr-only">Buscar en el catálogo</span>
+      <input
+        type="search"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") onBuscar(texto.trim()); }}
+        placeholder="Buscar por nombre, marca o código"
+        maxLength={100}
+        className="campo h-9 min-h-0 rounded-lg text-sm"
+      />
+    </label>
+  );
+}
+
+function RangoPrecio({ estado, onAplicar }) {
+  const [minimo, setMinimo] = useState(estado.precio_min);
+  const [maximo, setMaximo] = useState(estado.precio_max);
+  return (
+    <BloqueFiltro titulo="Precio">
+      <form
+        className="flex items-center gap-1.5 px-2 py-1"
+        onSubmit={(e) => { e.preventDefault(); onAplicar({ precio_min: minimo, precio_max: maximo }); }}
+      >
+        <input aria-label="Precio mínimo" inputMode="numeric" value={minimo} onChange={(e) => setMinimo(e.target.value)} placeholder="Mín." className="campo h-8 min-h-0 w-20 px-2 text-xs" />
+        <input aria-label="Precio máximo" inputMode="numeric" value={maximo} onChange={(e) => setMaximo(e.target.value)} placeholder="Máx." className="campo h-8 min-h-0 w-20 px-2 text-xs" />
+        <button type="submit" className="btn btn-fantasma btn-sm px-2">Ir</button>
+      </form>
+    </BloqueFiltro>
   );
 }
 
@@ -281,7 +334,7 @@ function BotonFiltro({ activo, onClick, cantidad, children }) {
       className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left transition ${activo ? "bg-[#eaf0fb] font-semibold text-[#28499a]" : "text-slate-700 hover:bg-slate-100"}`}
     >
       <span className="truncate">{children}</span>
-      {cantidad != null && <span className="ml-2 text-xs text-slate-400">{cantidad}</span>}
+      {cantidad != null && <span className="ml-2 text-xs text-slate-400">{cantidad.toLocaleString("es-AR")}</span>}
     </button>
   );
 }

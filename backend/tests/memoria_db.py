@@ -93,15 +93,31 @@ def _poner(doc, ruta, valor):
     doc[partes[-1]] = valor
 
 
+def _proyectar(doc, proyeccion):
+    """Proyección de inclusión simple ({"campo": 1, ...}); las de exclusión se ignoran."""
+    campos = {k.split(".")[0] for k, v in (proyeccion or {}).items() if k != "_id"}
+    if not campos or not all(v in (1, True) for k, v in proyeccion.items() if k != "_id"):
+        return doc
+    if proyeccion.get("_id", 1):
+        campos.add("_id")
+    return {k: v for k, v in doc.items() if k in campos}
+
+
 class Cursor(list):
     def sort(self, clave, orden=1):
-        def k(d):
-            v = _obtener(d, clave)
-            return (v is _FALTA or v is None, v if v is not _FALTA and v is not None else 0)
-        try:
-            ordenado = sorted(self, key=k, reverse=orden == -1)
-        except TypeError:
-            ordenado = list(self)
+        # Acepta sort("campo", 1) o sort([("campo", 1), ("otro", -1)]) como pymongo.
+        claves = clave if isinstance(clave, list) else [(clave, orden)]
+        ordenado = list(self)
+        for campo, sentido in reversed(claves):
+            def k(d, campo=campo):
+                v = _obtener(d, campo)
+                if isinstance(v, ObjectId):
+                    v = str(v)
+                return (v is _FALTA or v is None, v if v is not _FALTA and v is not None else 0)
+            try:
+                ordenado = sorted(ordenado, key=k, reverse=sentido == -1)
+            except TypeError:
+                pass
         return Cursor(ordenado)
 
     def limit(self, n):
@@ -118,7 +134,7 @@ class Coleccion:
             d.setdefault("_id", ObjectId())
 
     def find(self, filtro=None, proyeccion=None):
-        return Cursor(copy.deepcopy(d) for d in self.docs if coincide(d, filtro))
+        return Cursor(_proyectar(copy.deepcopy(d), proyeccion) for d in self.docs if coincide(d, filtro))
 
     def find_one(self, filtro=None, proyeccion=None):
         for d in self.docs:
@@ -187,6 +203,8 @@ class Coleccion:
         return SimpleNamespace(deleted_count=antes - len(self.docs))
 
     def aggregate(self, pipeline):
+        if pipeline and "$match" in pipeline[0]:
+            return self._agregar(pipeline)
         grupo = pipeline[0]["$group"]
         clave = grupo["_id"].lstrip("$")
         salida = {}
@@ -198,6 +216,34 @@ class Coleccion:
             if f is not None and (fila["ultimo"] is None or f > fila["ultimo"]):
                 fila["ultimo"] = f
         return list(salida.values())
+
+    def _agregar(self, pipeline):
+        """Subconjunto: $match, $group (con $sum), $sort y $limit."""
+        filas = list(self.docs)  # solo lectura: $match/$group no modifican
+        for etapa in pipeline:
+            (operador, argumento), = etapa.items()
+            if operador == "$match":
+                filas = [d for d in filas if coincide(d, argumento)]
+            elif operador == "$group":
+                clave = argumento["_id"]
+                salida = {}
+                for d in filas:
+                    k = d.get(clave.lstrip("$")) if isinstance(clave, str) else clave
+                    fila = salida.setdefault(k, {"_id": k})
+                    for nombre, acumulador in argumento.items():
+                        if nombre == "_id":
+                            continue
+                        suma = acumulador["$sum"]
+                        valor = suma if not isinstance(suma, str) else (d.get(suma.lstrip("$")) or 0)
+                        fila[nombre] = fila.get(nombre, 0) + valor
+                filas = list(salida.values())
+            elif operador == "$sort":
+                filas = Cursor(filas).sort(list(argumento.items()))
+            elif operador == "$limit":
+                filas = filas[:argumento]
+            else:
+                raise NotImplementedError(operador)
+        return list(filas)
 
     def index_information(self):
         return {"_id_": {}, **getattr(self, "_indices", {})}

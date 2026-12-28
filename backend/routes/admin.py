@@ -68,7 +68,7 @@ def dashboard_admin():
 
     stock_critico = 0
 
-    for producto in db.productos.find():
+    for producto in db.productos.find({}, {"stock": 1, "stock_minimo": 1}):
 
         if producto.get(
             "stock",

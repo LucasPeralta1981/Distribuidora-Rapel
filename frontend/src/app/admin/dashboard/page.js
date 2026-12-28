@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const MUESTRA_PRODUCTOS = 20;
 
 export default function AdminDashboard() {
   const [productos, setProductos] = useState([]);
+  const [totalProductos, setTotalProductos] = useState(0);
   const [metricas, setMetricas] = useState(null);
   const [errorMetricas, setErrorMetricas] = useState("");
   const [loading, setLoading] = useState(true);
@@ -29,14 +31,16 @@ export default function AdminDashboard() {
     try {
       const headers = { Authorization: `Bearer ${token}` };
       const [resProductos, resMetricas] = await Promise.all([
-        fetch(`${API_URL}/productos/`, { headers }),
+        // Sólo los últimos cargados: el listado completo está en "Productos y precios".
+        fetch(`${API_URL}/productos/admin/listado?limite=${MUESTRA_PRODUCTOS}&orden=nuevos&facetas=false`, { headers }),
         fetch(`${API_URL}/admin/dashboard`, { headers })
       ]);
       const dataProductos = await resProductos.json().catch(() => ({}));
       if (!resProductos.ok) {
         throw new Error(dataProductos.detail || "No se pudieron cargar los productos.");
       }
-      setProductos(Array.isArray(dataProductos) ? dataProductos : []);
+      setProductos(Array.isArray(dataProductos.items) ? dataProductos.items : []);
+      setTotalProductos(Number(dataProductos.total) || 0);
 
       const dataMetricas = await resMetricas.json().catch(() => ({}));
       if (resMetricas.ok) {
@@ -281,7 +285,11 @@ export default function AdminDashboard() {
         </div>
 
         <div>
-          <h2 className="text-xl font-semibold mb-4">Productos cargados</h2>
+          <h2 className="text-xl font-semibold mb-1">Productos cargados</h2>
+          <p className="mb-4 text-sm text-gray-500">
+            Últimos {Math.min(MUESTRA_PRODUCTOS, productos.length)} de {totalProductos.toLocaleString("es-AR")}. Para buscar y editar todos, usá{" "}
+            <Link href="/admin/productos" className="font-semibold text-[#28499a] underline">Productos y precios</Link>.
+          </p>
           {loading ? (
             <p>Cargando…</p>
           ) : (

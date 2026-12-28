@@ -1,9 +1,10 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { esAdminLocal, mensajeError, pedidoAdmin } from "../../../lib/admin";
-import { codigoVisible, normalizarTexto } from "../../../lib/catalogo.mjs";
+import { codigoVisible } from "../../../lib/catalogo.mjs";
+import { rutaSugerencias } from "../../../lib/paginacion.mjs";
 import { useConfiguracionPublica } from "../../../lib/configuracion";
 import { formatearPrecio } from "../../../lib/tienda.mjs";
 import { desgloseIvaIncluido } from "../../../lib/etapa1.mjs";
@@ -51,7 +52,7 @@ function Presupuestos() {
   const [validez, setValidez] = useState("7");
   const [observaciones, setObservaciones] = useState("");
   const [totalesPedido, setTotalesPedido] = useState(null);
-  const [catalogo, setCatalogo] = useState([]);
+  const [catalogo, setCatalogo] = useState({ termino: "", lista: [] });
   const [busqueda, setBusqueda] = useState("");
   const [aviso, setAviso] = useState("");
 
@@ -61,9 +62,6 @@ function Presupuestos() {
       return;
     }
     let activo = true;
-    pedidoAdmin("/productos/").then((r) => {
-      if (activo && r.ok && Array.isArray(r.datos)) setCatalogo(r.datos);
-    });
     if (pedidoId) {
       pedidoAdmin(`/pedidos/${encodeURIComponent(pedidoId)}`).then((r) => {
         if (!activo) return;
@@ -122,13 +120,21 @@ function Presupuestos() {
     };
   }, [pedidoId, esFactura, router]);
 
-  const sugerencias = useMemo(() => {
-    const termino = normalizarTexto(busqueda.trim());
-    if (termino.length < 2) return [];
-    return catalogo
-      .filter((p) => [p.nombre, p.codigo, p.sku, p.marca].some((v) => normalizarTexto(v).includes(termino)))
-      .slice(0, 8);
-  }, [busqueda, catalogo]);
+  // Búsqueda en el servidor (no se baja el catálogo), con espera al tipear.
+  useEffect(() => {
+    const ruta = rutaSugerencias(busqueda, 8);
+    if (!ruta) return undefined;
+    let vigente = true;
+    const id = window.setTimeout(async () => {
+      const r = await pedidoAdmin(ruta);
+      if (vigente) setCatalogo({ termino: busqueda, lista: r.ok && Array.isArray(r.datos?.items) ? r.datos.items : [] });
+    }, 300);
+    return () => {
+      vigente = false;
+      window.clearTimeout(id);
+    };
+  }, [busqueda]);
+  const sugerencias = busqueda.trim().length >= 2 && catalogo.termino === busqueda ? catalogo.lista : [];
 
   const subtotal = items.reduce((suma, i) => suma + i.cantidad * i.precio, 0);
   const porcentajeDescuento = Math.min(100, Math.max(0, Number(String(descuento).replace(",", ".")) || 0));

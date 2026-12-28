@@ -15,14 +15,17 @@ import SeccionVideos from "../components/SeccionVideos";
 import FranjaTandil from "../components/FranjaTandil";
 import TarjetaProducto, { GrillaProductos } from "../components/TarjetaProducto";
 
+// La portada pide sólo los destacados que muestra (no el catálogo).
+const MAXIMO_DESTACADOS = 12;
+
 async function fetchProductosDestacados(signal) {
   const usuario = getCurrentUser();
   const headers = usuario?.token ? { Authorization: `Bearer ${usuario.token}` } : undefined;
-  const response = await fetch(`${API_URL}/productos/destacados`, { headers, signal });
+  const response = await fetch(`${API_URL}/productos/destacados?limite=${MAXIMO_DESTACADOS}`, { headers, signal });
   if (!response.ok) throw new Error("Error al cargar productos");
   const productos = await response.json();
   if (!Array.isArray(productos)) throw new Error("Respuesta de catálogo inválida");
-  return productos;
+  return productos.slice(0, MAXIMO_DESTACADOS);
 }
 
 export default function Home() {

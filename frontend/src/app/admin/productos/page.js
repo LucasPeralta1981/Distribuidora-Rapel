@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../../lib/admin";
-import { codigoVisible, marcaVisible, normalizarTexto } from "../../../lib/catalogo.mjs";
+import { codigoVisible, marcaVisible } from "../../../lib/catalogo.mjs";
+import { FILTROS_ADMIN_VACIOS, rutaListadoAdmin, valoresFaceta } from "../../../lib/paginacion.mjs";
 import { calcularPrecio, coeficienteDesdePorcentaje, formatearPrecio } from "../../../lib/tienda.mjs";
 
-const POR_PAGINA = 50;
 const REDONDEOS = [
   ["peso", "Al peso"],
   ["10", "A $10"],
@@ -24,69 +24,98 @@ function coefDe(producto) {
 
 export default function AdminProductosPage() {
   const router = useRouter();
-  const [productos, setProductos] = useState([]);
-  const [cargando, setCargando] = useState(true);
-  const [aviso, setAviso] = useState(null);
+  const [filtros, setFiltros] = useState(FILTROS_ADMIN_VACIOS);
   const [busqueda, setBusqueda] = useState("");
-  const [categoria, setCategoria] = useState("");
-  const [visibles, setVisibles] = useState(POR_PAGINA);
+  const [pagina, setPagina] = useState(1);
+  const [recarga, setRecarga] = useState(0);
+  const [resultado, setResultado] = useState(null);
+  const [opciones, setOpciones] = useState({ categorias: [], marcas: [], proveedores: [], tipos: [] });
+  const [aviso, setAviso] = useState(null);
   const [editando, setEditando] = useState(null);
 
-  const cargar = useCallback(async () => {
-    const resultado = await pedidoAdmin("/productos/");
-    if (resultado.ok && Array.isArray(resultado.datos)) {
-      setProductos(resultado.datos);
-    } else {
-      setAviso({ tipo: "error", texto: mensajeError(resultado, "No se pudieron cargar los productos.") });
-    }
-    setCargando(false);
-  }, []);
+  const clave = `${rutaListadoAdmin(filtros, { pagina })}#${recarga}`;
 
   useEffect(() => {
     if (!esAdminLocal()) {
       router.replace("/login");
       return undefined;
     }
-    const id = window.setTimeout(cargar, 0);
+    let activo = true;
+    pedidoAdmin(rutaListadoAdmin(filtros, { pagina, facetas: pagina === 1 })).then((r) => {
+      if (!activo) return;
+      if (r.ok && Array.isArray(r.datos?.items)) {
+        setResultado({ clave, ...r.datos });
+      } else {
+        setResultado({ clave, items: [], total: 0, error: true });
+        setAviso({
+          tipo: "error",
+          texto: faltaEnServidor(r.status)
+            ? "El servidor todavía no tiene el listado paginado. Hay que redesplegar el backend."
+            : mensajeError(r, "No se pudieron cargar los productos."),
+        });
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [clave, filtros, pagina, router]);
+
+  // Opciones de los selectores (rubros, marcas, proveedores, tipos), sin bajar el catálogo.
+  useEffect(() => {
+    if (!esAdminLocal()) return undefined;
+    let activo = true;
+    pedidoAdmin("/productos/admin/opciones").then((r) => {
+      if (activo && r.ok && r.datos) {
+        setOpciones({
+          categorias: valoresFaceta(r.datos.categorias),
+          marcas: valoresFaceta(r.datos.marcas),
+          proveedores: valoresFaceta(r.datos.proveedores),
+          tipos: valoresFaceta(r.datos.tipos),
+        });
+      }
+    });
+    return () => {
+      activo = false;
+    };
+  }, [recarga]);
+
+  // La búsqueda va al servidor cuando se deja de escribir.
+  useEffect(() => {
+    const termino = busqueda.trim();
+    if (termino === filtros.buscar) return undefined;
+    const id = window.setTimeout(() => {
+      setFiltros((f) => ({ ...f, buscar: termino }));
+      setPagina(1);
+    }, 400);
     return () => window.clearTimeout(id);
-  }, [cargar, router]);
+  }, [busqueda, filtros.buscar]);
 
-  const categorias = useMemo(
-    () => [...new Set(productos.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
-    [productos]
-  );
-  const marcas = useMemo(
-    () => [...new Set(productos.map((p) => (p.marca || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
-    [productos]
-  );
-  const proveedores = useMemo(
-    () => [...new Set(productos.map((p) => (p.proveedor || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
-    [productos]
-  );
-  const tipos = useMemo(
-    () => [...new Set(productos.map((p) => (p.tipo || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
-    [productos]
-  );
+  const actual = resultado?.clave === clave ? resultado : null;
+  const cargando = !actual;
+  const items = actual?.items ?? resultado?.items ?? [];
+  const total = actual?.total ?? 0;
+  const paginas = actual?.paginas ?? 0;
+  const facetas = resultado?.facetas;
+  const categorias = opciones.categorias.length ? opciones.categorias : valoresFaceta(facetas?.categorias);
+  const marcas = opciones.marcas.length ? opciones.marcas : valoresFaceta(facetas?.marcas);
+  const proveedores = opciones.proveedores.length ? opciones.proveedores : valoresFaceta(facetas?.proveedores);
 
-  const filtrados = useMemo(() => {
-    const termino = normalizarTexto(busqueda.trim());
-    return productos.filter((p) =>
-      (!categoria || p.categoria === categoria) &&
-      (!termino || [p.nombre, p.codigo, p.sku, p.marca, marcaVisible(p)].some((v) => normalizarTexto(v).includes(termino)))
-    );
-  }, [busqueda, categoria, productos]);
-
-  const sinCodigo = useMemo(() => productos.filter((p) => !String(p.sku || "").trim()).length, [productos]);
+  const cambiarFiltro = (campo) => (e) => {
+    const valor = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setFiltros((f) => ({ ...f, [campo]: valor }));
+    setPagina(1);
+  };
+  const recargar = () => setRecarga((n) => n + 1);
 
   async function eliminar(producto) {
     if (!window.confirm(`¿Eliminar "${producto.nombre}" (código ${producto.codigo})?\n\nDeja de verse en la tienda. Los pedidos anteriores no se modifican.`)) return;
-    const resultado = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}`, { method: "DELETE" });
-    if (!resultado.ok) {
-      setAviso({ tipo: "error", texto: mensajeError(resultado, "No se pudo eliminar el producto.") });
+    const r = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}`, { method: "DELETE" });
+    if (!r.ok) {
+      setAviso({ tipo: "error", texto: mensajeError(r, "No se pudo eliminar el producto.") });
       return;
     }
     setAviso({ tipo: "exito", texto: `Se eliminó "${producto.nombre}".` });
-    setProductos((lista) => lista.filter((p) => p !== producto));
+    recargar();
   }
 
   return (
@@ -111,10 +140,10 @@ export default function AdminProductosPage() {
         categorias={categorias}
         marcas={marcas}
         proveedores={proveedores}
-        tipos={tipos}
+        tipos={opciones.tipos}
         onAplicado={(texto) => {
           setAviso({ tipo: "exito", texto });
-          cargar();
+          recargar();
         }}
       />
 
@@ -123,21 +152,45 @@ export default function AdminProductosPage() {
           <input
             type="search"
             value={busqueda}
-            onChange={(e) => { setBusqueda(e.target.value); setVisibles(POR_PAGINA); }}
-            placeholder="Buscar por nombre, código o marca"
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por nombre, código, marca o modelo"
             className="campo h-9 min-h-0 max-w-sm text-sm"
             aria-label="Buscar productos"
+            maxLength={100}
           />
-          <select value={categoria} onChange={(e) => { setCategoria(e.target.value); setVisibles(POR_PAGINA); }} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Categoría">
+          <select value={filtros.categoria} onChange={cambiarFiltro("categoria")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Categoría">
             <option value="">Todas las categorías</option>
             {categorias.map((c) => <option key={c}>{c}</option>)}
           </select>
+          <select value={filtros.marca} onChange={cambiarFiltro("marca")} className="campo h-9 min-h-0 w-auto max-w-44 py-1 text-sm" aria-label="Marca">
+            <option value="">Todas las marcas</option>
+            {marcas.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select value={filtros.proveedor} onChange={cambiarFiltro("proveedor")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Proveedor">
+            <option value="">Todos los proveedores</option>
+            {proveedores.map((c) => <option key={c}>{c}</option>)}
+          </select>
+          <select value={filtros.estado} onChange={cambiarFiltro("estado")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Estado">
+            <option value="activos">Activos (en la tienda)</option>
+            <option value="inactivos">Inactivos</option>
+            <option value="todos">Activos e inactivos</option>
+          </select>
+          <select value={filtros.venta} onChange={cambiarFiltro("venta")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Venta">
+            <option value="">Venta: todas</option>
+            <option value="habilitada">Venta habilitada</option>
+            <option value="consulta">Solo consulta</option>
+          </select>
+          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+            <input type="checkbox" checked={filtros.sin_sku} onChange={cambiarFiltro("sin_sku")} className="h-4 w-4 accent-[#28499a]" /> Sin SKU
+          </label>
           <p className="ml-auto text-xs text-slate-500">
-            {cargando ? "Cargando…" : `${filtrados.length.toLocaleString("es-AR")} de ${productos.length.toLocaleString("es-AR")} productos · ${sinCodigo} sin SKU`}
+            {cargando
+              ? "Cargando…"
+              : `${total.toLocaleString("es-AR")} de ${Number(actual?.total_catalogo ?? total).toLocaleString("es-AR")} productos · ${Number(actual?.sin_sku ?? 0).toLocaleString("es-AR")} sin SKU`}
           </p>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className={`overflow-x-auto ${cargando ? "opacity-60" : ""}`}>
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
@@ -152,40 +205,47 @@ export default function AdminProductosPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtrados.slice(0, visibles).map((p) => (
+              {items.map((p) => (
                 <tr key={p._id || p.codigo} className="hover:bg-slate-50/70">
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-600">{codigoVisible(p)}</td>
                   <td className="max-w-xs px-3 py-2">
                     <p className="line-clamp-2 text-slate-800">{p.nombre}</p>
                     <p className="text-xs text-slate-400">{marcaVisible(p) || "Sin marca"}{p.proveedor ? ` · ${p.proveedor}` : ""}</p>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{p.categoria}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-600">{p.categoria}{p.tipo ? <span className="block text-xs text-slate-400">{p.tipo}</span> : null}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right text-slate-600">{baseDe(p) == null ? "—" : formatearPrecio(baseDe(p))}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right text-slate-600">{coefDe(p).toLocaleString("es-AR", { maximumFractionDigits: 4 })}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-slate-900">{p.precio == null ? "—" : formatearPrecio(p.precio)}</td>
                   <td className="whitespace-nowrap px-3 py-2">
-                    {p.venta_habilitada === false
-                      ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Solo consulta</span>
-                      : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Habilitada</span>}
+                    {p.activo === false
+                      ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Inactivo</span>
+                      : p.venta_habilitada === false
+                        ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Solo consulta</span>
+                        : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Habilitada</span>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     <div className="inline-flex gap-1.5">
-                      <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>
+                      {p.activo !== false && <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>}
                       <Link href={`/admin/comparador?codigo=${encodeURIComponent(p.codigo)}`} className="btn btn-fantasma btn-sm">Proveedores</Link>
-                      <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>
+                      {p.activo !== false && <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>}
                     </div>
                   </td>
                 </tr>
               ))}
+              {!cargando && items.length === 0 && (
+                <tr><td colSpan={8} className="px-3 py-8 text-center text-sm text-slate-500">No hay productos con estos filtros.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
-        {filtrados.length > visibles && (
-          <div className="border-t border-slate-100 p-3 text-center">
-            <button type="button" onClick={() => setVisibles((v) => v + POR_PAGINA)} className="btn btn-secundario btn-sm">
-              Mostrar más ({(filtrados.length - visibles).toLocaleString("es-AR")} restantes)
-            </button>
-          </div>
+        {paginas > 1 && (
+          <nav aria-label="Páginas" className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-100 p-3 text-sm">
+            <button type="button" onClick={() => setPagina(1)} disabled={pagina <= 1} className="btn btn-fantasma btn-sm">« Primera</button>
+            <button type="button" onClick={() => setPagina((n) => Math.max(1, n - 1))} disabled={pagina <= 1} className="btn btn-secundario btn-sm">‹ Anterior</button>
+            <span className="px-2 text-slate-600">Página {pagina.toLocaleString("es-AR")} de {paginas.toLocaleString("es-AR")}</span>
+            <button type="button" onClick={() => setPagina((n) => Math.min(paginas, n + 1))} disabled={pagina >= paginas} className="btn btn-secundario btn-sm">Siguiente ›</button>
+            <button type="button" onClick={() => setPagina(paginas)} disabled={pagina >= paginas} className="btn btn-fantasma btn-sm">Última »</button>
+          </nav>
         )}
       </section>
 
@@ -197,7 +257,7 @@ export default function AdminProductosPage() {
           onGuardado={(texto) => {
             setEditando(null);
             setAviso({ tipo: "exito", texto });
-            cargar();
+            recargar();
           }}
         />
       )}

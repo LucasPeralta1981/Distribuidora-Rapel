@@ -1,9 +1,9 @@
 "use client";
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { pedidoAdmin } from "../../../lib/admin";
 import { fechaHora, pesos, porcentaje } from "../../../lib/etapa2.mjs";
-import { normalizarTexto } from "../../../lib/catalogo.mjs";
+import { rutaSugerencias } from "../../../lib/paginacion.mjs";
 import { AvisoAdmin, EncabezadoAdmin, Tarjeta, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
 
 const OFERTA_VACIA = { proveedor_id: "", sku_proveedor: "", costo: "", precio: "", stock: "", disponibilidad: "DESCONOCIDO", link: "", nota: "" };
@@ -25,7 +25,7 @@ function Comparador() {
   const router = useRouter();
   const parametros = useSearchParams();
   const codigo = parametros.get("codigo") || "";
-  const [productos, setProductos] = useState([]);
+  const [encontrados, setEncontrados] = useState({ termino: "", lista: [] });
   const [proveedores, setProveedores] = useState([]);
   const [datos, setDatos] = useState(null);
   const [sugerencias, setSugerencias] = useState([]);
@@ -36,12 +36,10 @@ function Comparador() {
   const [aviso, setAviso] = useState(null);
 
   const cargar = useCallback(async () => {
-    const [p, pr, s] = await Promise.all([
-      pedidoAdmin("/productos/"),
+    const [pr, s] = await Promise.all([
       pedidoAdmin("/proveedores/"),
       pedidoAdmin("/catalogo/sugerencias-maestro"),
     ]);
-    if (p.ok && Array.isArray(p.datos)) setProductos(p.datos);
     if (pr.ok && Array.isArray(pr.datos)) setProveedores(pr.datos.filter((x) => x.activo !== false));
     setSugerencias(s.ok && Array.isArray(s.datos) ? s.datos : []);
     if (codigo) {
@@ -57,13 +55,21 @@ function Comparador() {
   }, [codigo]);
   useCargaAdmin(cargar);
 
-  const resultados = useMemo(() => {
-    const q = normalizarTexto(busqueda);
-    if (q.length < 2) return [];
-    return productos
-      .filter((p) => normalizarTexto(`${p.codigo} ${p.sku} ${p.nombre} ${p.marca} ${p.modelo || ""}`).includes(q))
-      .slice(0, 12);
-  }, [busqueda, productos]);
+  // Búsqueda en el servidor (código, SKU, nombre, marca, modelo), con espera al tipear.
+  useEffect(() => {
+    const ruta = rutaSugerencias(busqueda, 12, "todos");
+    if (!ruta) return undefined;
+    let activo = true;
+    const id = window.setTimeout(async () => {
+      const r = await pedidoAdmin(ruta);
+      if (activo) setEncontrados({ termino: busqueda, lista: r.ok && Array.isArray(r.datos?.items) ? r.datos.items : [] });
+    }, 300);
+    return () => {
+      activo = false;
+      window.clearTimeout(id);
+    };
+  }, [busqueda]);
+  const resultados = busqueda.trim().length >= 2 && encontrados.termino === busqueda ? encontrados.lista : [];
 
   const elegir = (c) => {
     setBusqueda("");

@@ -12,6 +12,7 @@ from services.margen_service import (
     filtro_masivo,
     validar_coeficiente,
 )
+from services import catalogo_service
 from services.precio_service import producto_para_usuario
 from services.security_service import obtener_usuario_opcional, verificar_admin
 
@@ -103,17 +104,116 @@ def listar_productos(
 
 
 # =====================================
+# LISTADO PAGINADO (TIENDA)
+# =====================================
+# GET /productos/ (sin paginar) queda por compatibilidad; la tienda usa este.
+
+def _parametros_listado(**valores) -> dict:
+    return {clave: valor for clave, valor in valores.items() if valor not in (None, "")}
+
+
+@router.get("/listado")
+def listado_productos(
+    pagina: int = Query(default=1, ge=1, le=10000),
+    limite: int = Query(default=catalogo_service.LIMITE_POR_DEFECTO, ge=1, le=catalogo_service.LIMITE_MAXIMO),
+    buscar: str | None = Query(default=None, max_length=200),
+    categoria: str | None = Query(default=None, max_length=120),
+    subcategoria: str | None = Query(default=None, max_length=120),
+    marca: str | None = Query(default=None, max_length=120),
+    proveedor: str | None = Query(default=None, max_length=120),
+    destacado: bool = False,
+    oferta: bool = False,
+    a_pedido: bool = False,
+    disponible: bool = False,
+    precio_min: float | None = Query(default=None, ge=0),
+    precio_max: float | None = Query(default=None, ge=0),
+    orden: str = Query(default="relevancia", max_length=20),
+    facetas: bool = True,
+    usuario: dict | None = Depends(obtener_usuario_opcional)
+):
+    """Una página del catálogo con filtros, orden, total y conteos por filtro."""
+    parametros = _parametros_listado(
+        pagina=pagina, limite=limite, buscar=buscar, categoria=categoria,
+        subcategoria=subcategoria, marca=marca, proveedor=proveedor, destacado=destacado,
+        oferta=oferta, a_pedido=a_pedido, disponible=disponible, precio_min=precio_min,
+        precio_max=precio_max, orden=orden,
+    )
+    parametros["facetas"] = facetas
+    return catalogo_service.listar(db.productos, parametros, usuario)
+
+
+# =====================================
+# LISTADO PAGINADO (PANEL)
+# =====================================
+
+@router.get("/admin/listado")
+def listado_productos_admin(
+    pagina: int = Query(default=1, ge=1, le=10000),
+    limite: int = Query(default=50, ge=1, le=catalogo_service.LIMITE_MAXIMO),
+    buscar: str | None = Query(default=None, max_length=200),
+    categoria: str | None = Query(default=None, max_length=120),
+    subcategoria: str | None = Query(default=None, max_length=120),
+    marca: str | None = Query(default=None, max_length=120),
+    proveedor: str | None = Query(default=None, max_length=120),
+    estado: str = Query(default="activos", pattern="^(activos|inactivos|todos)$"),
+    venta: str | None = Query(default=None, pattern="^(habilitada|consulta)$"),
+    sin_sku: bool = False,
+    destacado: bool = False,
+    oferta: bool = False,
+    a_pedido: bool = False,
+    orden: str = Query(default="codigo", max_length=20),
+    facetas: bool = True,
+    usuario: dict = Depends(verificar_admin)
+):
+    """Listado del panel: incluye base, coeficiente e inactivos (con ``estado``)."""
+    parametros = _parametros_listado(
+        pagina=pagina, limite=limite, buscar=buscar, categoria=categoria,
+        subcategoria=subcategoria, marca=marca, proveedor=proveedor, estado=estado,
+        venta=venta, sin_sku=sin_sku, destacado=destacado, oferta=oferta,
+        a_pedido=a_pedido, orden=orden,
+    )
+    parametros["facetas"] = facetas
+    respuesta = catalogo_service.listar(db.productos, parametros, usuario, admin=True)
+    respuesta["sin_sku"] = db.productos.count_documents(
+        catalogo_service.armar_filtro({"estado": estado, "sin_sku": True}, admin=True)
+    )
+    respuesta["total_catalogo"] = db.productos.count_documents(
+        catalogo_service.armar_filtro({"estado": estado}, admin=True)
+    )
+    return respuesta
+
+
+@router.get("/admin/opciones")
+def opciones_productos_admin(
+    _: dict = Depends(verificar_admin)
+):
+    """Valores para los selectores del panel (rubros, marcas, proveedores, tipos)
+    de los productos activos, sin descargar el catálogo."""
+    filtro = {"activo": True}
+    return {
+        campo: [g["valor"] for g in catalogo_service.contar_por(db.productos, filtro, origen)]
+        for campo, origen in (
+            ("categorias", "categoria"), ("marcas", "marca"),
+            ("proveedores", "proveedor"), ("tipos", "tipo"),
+        )
+    }
+
+
+# =====================================
 # PRODUCTOS DESTACADOS
 # =====================================
 
 @router.get("/destacados")
 def productos_destacados(
+    limite: int | None = Query(default=None, ge=1, le=catalogo_service.LIMITE_MAXIMO),
     usuario: dict | None = Depends(obtener_usuario_opcional)
 ):
-    return [
-        producto_para_usuario(producto, usuario)
-        for producto in db.productos.find({"activo": True, "destacado": True})
-    ]
+    cursor = db.productos.find(
+        {"activo": True, "destacado": True}, catalogo_service.PROYECCION_TIENDA
+    ).sort([("_id", 1)])
+    if limite:
+        cursor = cursor.limit(limite)
+    return [producto_para_usuario(producto, usuario) for producto in cursor]
 
 
 # =====================================

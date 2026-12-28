@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 load_dotenv()
 
@@ -131,6 +132,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Comprime las respuestas grandes (listados JSON) si el navegador lo acepta.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # ==========================================
 # ROUTERS
