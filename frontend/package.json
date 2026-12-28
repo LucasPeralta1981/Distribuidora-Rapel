@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/catalogo.test.mjs src/lib/tienda.test.mjs src/lib/etapa1.test.mjs src/lib/etapa2.test.mjs src/lib/etapa4.test.mjs src/lib/paginacion.test.mjs src/lib/sesionToken.test.mjs src/lib/pedidosAdmin.test.mjs src/lib/imagenFallback.test.mjs"
+    "test": "node --test src/lib/catalogo.test.mjs src/lib/tienda.test.mjs src/lib/etapa1.test.mjs src/lib/etapa2.test.mjs src/lib/etapa4.test.mjs src/lib/paginacion.test.mjs src/lib/sesionToken.test.mjs src/lib/pedidosAdmin.test.mjs src/lib/imagenFallback.test.mjs src/lib/pedidoProveedor.test.mjs"
   },
   "dependencies": {
     "next": "16.3.0",

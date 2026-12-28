@@ -12,6 +12,7 @@ import {
   ordenarParaPreparar,
   textoEstadoPedido,
 } from "../../../lib/pedidosAdmin.mjs";
+import { leerMarcasLocales, rutaPedirAProveedor, tienePedidoAProveedor } from "../../../lib/pedidoProveedor.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -22,7 +23,14 @@ export default function AdminPedidosPage() {
   const [mensaje, setMensaje] = useState(null);
   const [pedidoEnProceso, setPedidoEnProceso] = useState("");
   const [seccion, setSeccion] = useState("pedidos");
+  const [marcasProveedor, setMarcasProveedor] = useState({});
   const router = useRouter();
+
+  // Pedidos a los que ya se les armó la nota al proveedor sin el backend nuevo.
+  useEffect(() => {
+    const id = window.setTimeout(() => setMarcasProveedor(leerMarcasLocales(window.localStorage)), 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const cargarPedidos = useCallback(async (estado, signal) => {
     const token = localStorage.getItem("token");
@@ -291,6 +299,11 @@ export default function AdminPedidosPage() {
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full border ${obtenerColorEstado(pedido.estado)}`}>
                           {obtenerEstadoTexto(pedido.estado)}
                         </span>
+                        {tienePedidoAProveedor(pedido, marcasProveedor) && (
+                          <a href={rutaPedirAProveedor(pedido._id)} title={(pedido.ordenes_compra || []).map((o) => `${o.numero} · ${o.proveedor}`).join(" | ") || "Nota al proveedor generada"} className="ml-1 inline-flex rounded-full border border-indigo-300 bg-indigo-50 px-2 text-xs font-semibold leading-5 text-indigo-800">
+                            Pedido a proveedor ✓
+                          </a>
+                        )}
                         {pedido.revision?.estado === "PENDIENTE" && (
                           <a href="/admin/pagos" title={(pedido.revision.motivos || []).join(" · ")} className="ml-1 inline-flex rounded-full border border-red-300 bg-red-50 px-2 text-xs font-semibold leading-5 text-red-700">
                             Revisar
@@ -352,6 +365,15 @@ export default function AdminPedidosPage() {
                               Registrar pago y facturar
                             </button>
                           </span>
+                        )}
+                        {pedido.estado !== "CANCELADO" && (
+                          <a
+                            href={rutaPedirAProveedor(pedido._id)}
+                            title="Armar la orden de compra al proveedor con lo que falta de este pedido"
+                            className={`inline-block font-medium border px-2 py-1 rounded transition ${esParaPreparar(pedido) && !tienePedidoAProveedor(pedido, marcasProveedor) ? "text-amber-800 border-amber-500 hover:bg-amber-50" : "text-slate-700 border-slate-400 hover:bg-slate-50"}`}
+                          >
+                            Pedir a proveedor
+                          </a>
                         )}
                         <a
                           href={`/admin/presupuestos?pedido=${encodeURIComponent(pedido._id)}`}
@@ -574,6 +596,15 @@ function PanelCompras() {
     return () => window.clearTimeout(id);
   }, [cargar]);
 
+  const recibirOrden = async (compra) => {
+    if (!window.confirm(`¿Llegó la orden ${compra.numero}? Se suman ${compra.items.reduce((suma, item) => suma + item.cantidad, 0)} unidades al stock.`)) return;
+    try {
+      await solicitudAdmin(`/compras/ordenes/${compra._id}/recibir`, { method: "POST" });
+      setMensaje({ tipo: "exito", texto: `Orden ${compra.numero} recibida: stock actualizado.` });
+      await cargar();
+    } catch (error) { setMensaje({ tipo: "error", texto: error.message }); }
+  };
+
   const leerLineas = () => {
     const items = [];
     const errores = [];
@@ -641,7 +672,7 @@ function PanelCompras() {
     </form>
     <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
       <h2 className="border-b border-slate-100 px-5 py-4 text-lg font-bold text-slate-900">Últimas compras</h2>
-      {compras.length ? <ul className="divide-y divide-slate-100">{compras.map((compra) => <li key={compra._id} className="px-5 py-4 text-sm"><p className="font-semibold text-slate-900">{compra.proveedor || "Proveedor"}{compra.comprobante ? ` · ${compra.comprobante}` : ""}</p><p className="text-slate-600">{new Date(compra.fecha).toLocaleString("es-AR")} · {compra.items.reduce((suma, item) => suma + item.cantidad, 0)} unidades{compra.total ? ` · $${Number(compra.total).toLocaleString("es-AR")}` : ""}</p><p className="mt-1 text-xs text-slate-500">{compra.items.map((item) => `${item.cantidad} x ${item.codigo}`).join(" · ")}</p></li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no cargaste compras.</p>}
+      {compras.length ? <ul className="divide-y divide-slate-100">{compras.map((compra) => <li key={compra._id} className="px-5 py-4 text-sm"><p className="font-semibold text-slate-900">{compra.tipo === "ORDEN" && <span className={`mr-2 rounded-full px-2 py-0.5 text-xs ${compra.estado === "PEDIDA" ? "bg-amber-100 text-amber-800" : compra.estado === "RECIBIDA" ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>{compra.numero} · {compra.estado === "PEDIDA" ? "Pedida" : compra.estado === "RECIBIDA" ? "Recibida" : "Anulada"}</span>}{compra.proveedor || "Proveedor"}{compra.comprobante ? ` · ${compra.comprobante}` : ""}</p><p className="text-slate-600">{new Date(compra.fecha).toLocaleString("es-AR")} · {compra.items.reduce((suma, item) => suma + item.cantidad, 0)} unidades{compra.total ? ` · $${Number(compra.total).toLocaleString("es-AR")}` : ""}</p><p className="mt-1 text-xs text-slate-500">{compra.items.map((item) => `${item.cantidad} x ${item.codigo}`).join(" · ")}</p>{compra.tipo === "ORDEN" && <p className="mt-2 flex flex-wrap gap-2">{compra.pedido_id && <a href={rutaPedirAProveedor(compra.pedido_id)} className="rounded border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Pedido {String(compra.pedido_id).slice(-8).toUpperCase()}</a>}{compra.estado === "PEDIDA" && <button type="button" onClick={() => recibirOrden(compra)} className="rounded border border-green-600 px-2 py-1 text-xs font-semibold text-green-700 hover:bg-green-50">Marcar recibida (suma stock)</button>}</p>}</li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no cargaste compras.</p>}
     </div>
   </section>;
 }

@@ -166,6 +166,8 @@ class Coleccion:
                         lista.append(valor)
                 elif op == "$push":
                     doc.setdefault(campo, []).append(copy.deepcopy(valor))
+                elif op == "$inc":
+                    _poner(doc, campo, (_obtener(doc, campo) if not isinstance(_obtener(doc, campo), _Falta) else 0) + valor)
                 elif op == "$pull":
                     doc[campo] = [x for x in doc.get(campo, []) if x != valor]
                 else:
