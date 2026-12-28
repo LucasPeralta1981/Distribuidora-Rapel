@@ -92,6 +92,15 @@ from routes.actividad import (
     router as actividad_router
 )
 
+# Etapa 2 y 3
+from routes.catalogo_proveedores import router as catalogo_proveedores_router
+from routes.seriales import router as seriales_router
+from routes.sincronizacion import router as sincronizacion_router
+from routes.gestion import router as gestion_router, router_gastos as gastos_router
+from routes.descuentos import router as descuentos_router
+from routes.auditoria import router as auditoria_router
+from services.auditoria_middleware import AuditoriaMiddleware
+
 app = FastAPI(
     title="Rapel Ecommerce API"
 )
@@ -109,6 +118,9 @@ cors_origins = [
     ).split(",")
     if origin.strip()
 ]
+
+# Auditoría de cambios de administración (va por dentro de CORS).
+app.add_middleware(AuditoriaMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -209,6 +221,17 @@ app.include_router(
 app.include_router(
     actividad_router
 )
+
+for router_etapa in (
+    catalogo_proveedores_router,
+    seriales_router,
+    sincronizacion_router,
+    gastos_router,
+    gestion_router,
+    descuentos_router,
+    auditoria_router,
+):
+    app.include_router(router_etapa)
 
 # ==========================================
 # ROOT

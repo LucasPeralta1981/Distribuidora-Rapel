@@ -27,6 +27,7 @@ from services.security_service import (
 )
 from services.pedido_service import devolver_stock_pedido
 from services.precio_service import precio_para_usuario, desglosar_iva_incluido
+from services.descuento_service import calcular_linea, descuentos_vigentes
 
 router = APIRouter(
     prefix="/pedidos",
@@ -169,6 +170,10 @@ def crear_desde_carrito(
     centavos = Decimal("0.01")
     items_pedido = []
     subtotal_decimal = Decimal("0.00")
+    # Descuentos especiales (cliente / marca / rubro). Sin colección = sin descuento.
+    descuentos = descuentos_vigentes(db, cliente_email)
+    descuento_especial_decimal = Decimal("0.00")
+    detalle_descuentos = []
 
     # Tomar precio y descripción del catálogo vigente, nunca del carrito.
     for item_carrito in carrito["items"]:
@@ -207,6 +212,16 @@ def crear_desde_carrito(
             "cantidad": cantidad,
             "subtotal": float(subtotal_item)
         })
+        if descuentos:
+            linea = calcular_linea(descuentos, producto, subtotal_item)
+            if linea["monto"] > 0:
+                items_pedido[-1]["descuento_especial_pct"] = linea["porcentaje"]
+                items_pedido[-1]["descuento_especial"] = float(linea["monto"])
+                items_pedido[-1]["descuento_especial_detalle"] = linea["detalle"]
+                descuento_especial_decimal += linea["monto"]
+                for texto in linea["detalle"]:
+                    if texto not in detalle_descuentos:
+                        detalle_descuentos.append(texto)
 
     codigo_cupon = data.cupon or carrito.get("cupon")
     descuento_decimal = Decimal("0.00")
@@ -218,14 +233,17 @@ def crear_desde_carrito(
                 detail="El cupón ya no es válido"
             )
 
+        base_cupon = subtotal_decimal - descuento_especial_decimal
         descuento_decimal = Decimal(str(
-            calcular_descuento(float(subtotal_decimal), codigo_cupon)
+            calcular_descuento(float(base_cupon), codigo_cupon)
         )).quantize(centavos, rounding=ROUND_HALF_UP)
         descuento_decimal = min(
             max(descuento_decimal, Decimal("0.00")),
-            subtotal_decimal
+            base_cupon
         )
 
+    descuento_cupon_decimal = descuento_decimal
+    descuento_decimal = descuento_cupon_decimal + descuento_especial_decimal
     neto = subtotal_decimal - descuento_decimal
     # Los precios de catálogo YA incluyen IVA: no se suma nada al total.
     # Solo se informa el IVA contenido (total / 1,21) como desglose.
@@ -341,6 +359,11 @@ def crear_desde_carrito(
         "PENDIENTE"
     }
 
+    if descuento_especial_decimal > 0:
+        pedido["descuento_cupon"] = float(descuento_cupon_decimal)
+        pedido["descuento_especial"] = float(descuento_especial_decimal)
+        pedido["descuentos_aplicados"] = detalle_descuentos
+
     try:
         resultado = db.pedidos.insert_one(pedido)
     except Exception:
@@ -368,6 +391,9 @@ def crear_desde_carrito(
 
         "descuento":
         descuento,
+
+        "descuento_especial":
+        float(descuento_especial_decimal),
 
         "total":
         total,

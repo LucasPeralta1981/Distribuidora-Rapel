@@ -34,6 +34,10 @@ class Producto(BaseModel):
     # Tipo o subrubro opcional (ej.: "Auto", "Camioneta", "Moto") para filtrar precios masivos.
     tipo: str = ""
 
+    # Modelo del fabricante (opcional). Marca + modelo agrupa el mismo artículo
+    # de distintos proveedores bajo un producto maestro (Etapa 2).
+    modelo: str = ""
+
     stock: int = Field(ge=0)
 
     stock_minimo: int = Field(default=0, ge=0)

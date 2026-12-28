@@ -133,29 +133,6 @@ export default function AdminPedidosPage() {
     }
   };
 
-  const descargarFactura = async (pedidoId) => {
-    setPedidoEnProceso(pedidoId);
-    setMensaje(null);
-    try {
-      const respuesta = await fetch(`${API_URL}/facturas/pdf/${pedidoId}`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token") || ""}` },
-      });
-      if (!respuesta.ok) {
-        const datos = await respuesta.json().catch(() => ({}));
-        throw new Error(datos.detail || "No se pudo descargar la factura.");
-      }
-      const url = URL.createObjectURL(await respuesta.blob());
-      const enlace = document.createElement("a");
-      enlace.href = url;
-      enlace.download = `factura-${pedidoId}.pdf`;
-      enlace.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setMensaje({ tipo: "error", texto: err.message || "No se pudo descargar la factura." });
-    } finally {
-      setPedidoEnProceso("");
-    }
-  };
 
   // Formatear estado para mostrar en la tabla
   const obtenerEstadoTexto = (estado) => {
@@ -356,26 +333,17 @@ export default function AdminPedidosPage() {
                             </button>
                           </span>
                         )}
-                        {pedido.estado_pago === "APROBADO" && (
-                          <button
-                            type="button"
-                            onClick={() => descargarFactura(pedido._id)}
-                            disabled={pedidoEnProceso === pedido._id}
-                            className="text-slate-700 hover:text-slate-900 font-medium border border-slate-500 px-2 py-1 rounded hover:bg-slate-50 transition"
-                          >
-                            Factura PDF
-                          </button>
-                        )}
                         <a
                           href={`/admin/presupuestos?pedido=${encodeURIComponent(pedido._id)}`}
                           className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
                         >
                           Nota de pedido
                         </a>
+                        {/* Un solo botón "Factura": abre el comprobante (formato presupuesto, numerado) listo para imprimir o guardar en PDF. */}
                         {pedido.estado !== "CANCELADO" && (
                           <a
                             href={rutaFacturaPedido(pedido._id)}
-                            title="Comprobante con el formato del presupuesto (no válido como factura hasta integrar ARCA)"
+                            title="Factura del pedido (formato presupuesto, no válida como factura fiscal hasta integrar ARCA). Desde ahí se imprime o se guarda en PDF."
                             className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
                           >
                             Factura
@@ -387,6 +355,14 @@ export default function AdminPedidosPage() {
                         >
                           Ver detalle
                         </a>
+                        {pedido.estado !== "CANCELADO" && (
+                          <a
+                            href={`/admin/seriales?pedido=${encodeURIComponent(pedido._id)}`}
+                            className="inline-block text-slate-700 font-medium border border-slate-400 px-2 py-1 rounded hover:bg-slate-50 transition"
+                          >
+                            Seriales
+                          </a>
+                        )}
                         {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
                           <button 
                             type="button"

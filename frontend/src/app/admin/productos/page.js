@@ -171,6 +171,7 @@ export default function AdminProductosPage() {
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     <div className="inline-flex gap-1.5">
                       <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>
+                      <Link href={`/admin/comparador?codigo=${encodeURIComponent(p.codigo)}`} className="btn btn-fantasma btn-sm">Proveedores</Link>
                       <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>
                     </div>
                   </td>
@@ -385,6 +386,7 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
     proveedor: producto.proveedor || "",
     categoria: producto.categoria || "",
     tipo: producto.tipo || "",
+    modelo: producto.modelo || "",
     descripcion: producto.descripcion || "",
     imagen: producto.imagen || "",
     stock: String(producto.stock ?? 0),
@@ -486,6 +488,7 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
             <datalist id="lista-categorias">{categorias.map((c) => <option key={c} value={c} />)}</datalist>
           </Campo>
           <Campo etiqueta="Tipo (opcional)"><input value={datos.tipo} onChange={cambia("tipo")} className="campo text-sm" placeholder="Ej.: Auto, Camioneta, Moto" /></Campo>
+          <Campo etiqueta="Modelo del fabricante (opcional)"><input value={datos.modelo} onChange={cambia("modelo")} className="campo text-sm" placeholder="Ej.: EBPK20011 (une el mismo artículo de distintos proveedores)" /></Campo>
           <Campo etiqueta="Stock"><input type="number" min="0" step="1" value={datos.stock} onChange={cambia("stock")} className="campo text-sm" /></Campo>
           <Campo etiqueta="Precio mayorista B2B (vacío = igual al minorista)"><input type="number" min="0" step="0.01" value={datos.precio_mayorista} onChange={cambia("precio_mayorista")} className="campo text-sm" /></Campo>
           <div className="sm:col-span-2"><Campo etiqueta="URL de la imagen"><input value={datos.imagen} onChange={cambia("imagen")} className="campo text-sm" /></Campo></div>

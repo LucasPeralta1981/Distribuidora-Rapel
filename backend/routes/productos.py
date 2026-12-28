@@ -37,6 +37,7 @@ class EdicionProducto(BaseModel):
     proveedor: str | None = Field(default=None, max_length=80)
     categoria: str | None = Field(default=None, min_length=1, max_length=80)
     tipo: str | None = Field(default=None, max_length=80)
+    modelo: str | None = Field(default=None, max_length=120)
     descripcion: str | None = Field(default=None, max_length=4000)
     stock: int | None = Field(default=None, ge=0)
     imagen: str | None = Field(default=None, max_length=1000)
@@ -63,6 +64,8 @@ class CambioPrecioMasivo(BaseModel):
     marca: str | None = None
     tipo: str | None = None
     proveedor: str | None = None
+    # Etapa 2: productos con oferta activa de este proveedor (id de la colección proveedores).
+    proveedor_id: str | None = None
     texto: str | None = None
     codigos: list[str] | None = None
     coeficiente: float | None = None
@@ -315,7 +318,7 @@ def actualizar_producto(
             {
                 clave: valor
                 for clave, valor in producto.model_dump().items()
-                if clave not in ("a_pedido", "venta_habilitada", "precio_base", "coeficiente", "tipo")
+                if clave not in ("a_pedido", "venta_habilitada", "precio_base", "coeficiente", "tipo", "modelo")
                 or clave in producto.model_fields_set
             }
         }
@@ -366,13 +369,29 @@ def cambiar_precios_masivo(
     Con ``dry_run`` (por defecto) sólo devuelve la vista previa sin guardar.
     """
     coeficiente = _coeficiente_pedido(datos.coeficiente, datos.porcentaje, obligatorio=True)
+    codigos = datos.codigos
+    if datos.proveedor_id:
+        codigos_proveedor = [
+            o.get("producto_codigo") for o in db.ofertas_proveedor.find(
+                {"proveedor_id": datos.proveedor_id, "activo": {"$ne": False}}, {"producto_codigo": 1}
+            )
+        ]
+        maestros = list(codigos_proveedor)
+        for hijo in db.productos.find({"maestro_codigo": {"$in": maestros}}, {"codigo": 1}):
+            codigos_proveedor.append(hijo.get("codigo"))
+        if codigos:
+            codigos = [c for c in codigos if c in set(codigos_proveedor)]
+        else:
+            codigos = codigos_proveedor
+        if not codigos:
+            codigos = ["__sin_productos_del_proveedor__"]
     filtro = filtro_masivo(
         categoria=datos.categoria or datos.rubro,
         marca=datos.marca,
         tipo=datos.tipo,
         proveedor=datos.proveedor,
         texto=datos.texto,
-        codigos=datos.codigos,
+        codigos=codigos,
     )
 
     cambios = []
@@ -485,7 +504,7 @@ def editar_producto(
         for campo in datos.model_fields_set
         if getattr(datos, campo) is not None or campo == "precio_mayorista"
     }
-    for campo in ("nombre", "sku", "marca", "proveedor", "categoria", "tipo", "descripcion", "imagen", "unidad_medida"):
+    for campo in ("nombre", "sku", "marca", "proveedor", "categoria", "tipo", "modelo", "descripcion", "imagen", "unidad_medida"):
         if isinstance(cambios.get(campo), str):
             cambios[campo] = cambios[campo].strip()
     if cambios.get("nombre") == "" or cambios.get("categoria") == "":

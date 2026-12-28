@@ -21,7 +21,10 @@ from services.security_service import (
     obtener_usuario_actual,
     verificar_propietario_o_admin
 )
+from decimal import Decimal
+
 from services.precio_service import precio_para_usuario
+from services.descuento_service import calcular_linea, descuentos_vigentes
 
 
 router = APIRouter(
@@ -66,6 +69,8 @@ def ver_carrito(
         }
 
     items_actualizados = []
+    descuentos = descuentos_vigentes(db, email)
+    descuento_especial = Decimal("0.00")
     for item in carrito.get("items", []):
         item_actualizado = dict(item)
         producto = db.productos.find_one({"codigo": item.get("codigo")})
@@ -74,12 +79,21 @@ def ver_carrito(
             precio = precio_para_usuario(producto, usuario)
             item_actualizado["precio"] = precio
             item_actualizado["subtotal"] = round(precio * cantidad, 2)
+            if descuentos:
+                linea = calcular_linea(descuentos, producto, Decimal(str(item_actualizado["subtotal"])))
+                if linea["monto"] > 0:
+                    item_actualizado["descuento_especial_pct"] = linea["porcentaje"]
+                    item_actualizado["descuento_especial"] = float(linea["monto"])
+                    descuento_especial += linea["monto"]
         items_actualizados.append(item_actualizado)
 
     carrito["items"] = items_actualizados
     carrito["total"] = round(
         sum(float(item.get("subtotal", 0)) for item in items_actualizados), 2
     )
+    if descuento_especial > 0:
+        # Informativo: el pedido lo vuelve a calcular con el catálogo vigente.
+        carrito["descuento_especial"] = float(descuento_especial)
 
     carrito["_id"] = str(
         carrito["_id"]

@@ -10,10 +10,17 @@ const ACTIVIDAD = banderaActiva(process.env.NEXT_PUBLIC_REGISTRO_ACTIVIDAD);
 const SECCIONES = [
   ["/admin/dashboard", "Resumen"],
   ["/admin/productos", "Productos y precios"],
-  ["/admin/pedidos", "Pedidos y clientes"],
+  ["/admin/pedidos", "Pedidos"],
+  ["/admin/clientes", "Clientes"],
   ["/admin/presupuestos", "Presupuestos"],
   ["/admin/cargar-producto", "Cargar o importar"],
   ["/admin/ofertas", "Ofertas del inicio"],
+  ["/admin/proveedores", "Proveedores"],
+  ["/admin/comparador", "Comparador"],
+  ["/admin/seriales", "Seriales"],
+  ["/admin/descuentos", "Descuentos"],
+  ["/admin/gestion", "Gestión"],
+  ["/admin/auditoria", "Auditoría"],
   ["/admin/configuracion", "WhatsApp y videos"],
   ...(ACTIVIDAD ? [["/admin/actividad", "Actividad"]] : []),
 ];

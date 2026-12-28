@@ -52,7 +52,9 @@ export default function CheckoutPage() {
   const clienteEmail = usuario?.email || "";
   const subtotalProductos = Number(carrito?.total || 0);
   const descuentoEstimado = Number(carrito?.descuento || 0);
-  const baseImponibleEstimada = Math.max(0, subtotalProductos - descuentoEstimado);
+  // Descuento especial (cliente / marca / rubro) que el backend informa en el carrito.
+  const descuentoEspecial = Number(carrito?.descuento_especial || 0);
+  const baseImponibleEstimada = Math.max(0, subtotalProductos - descuentoEspecial - descuentoEstimado);
   // Los precios ya incluyen IVA: solo se informa el IVA contenido.
   const ivaIncluido = desgloseIvaIncluido(baseImponibleEstimada).iva;
   const costoEnvioEstimado = tipoEntrega === "ENVIO" ? Number(tarifaEnvio?.monto || 0) : 0;
@@ -609,6 +611,8 @@ export default function CheckoutPage() {
                   </span>
 
                 </div>
+
+                {descuentoEspecial > 0 && <div className="flex justify-between text-green-700"><span>Tu descuento especial</span><span>− ${descuentoEspecial.toLocaleString("es-AR")}</span></div>}
 
                 {descuentoEstimado > 0 && <div className="flex justify-between text-green-700"><span>Descuento</span><span>− ${descuentoEstimado.toLocaleString("es-AR")}</span></div>}
 

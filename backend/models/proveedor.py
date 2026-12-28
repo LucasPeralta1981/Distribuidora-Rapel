@@ -12,6 +12,8 @@ class ProveedorBase(BaseModel):
     sitio_web: str = Field(default="", max_length=300)
     direccion: str = Field(default="", max_length=240)
     notas: str = Field(default="", max_length=2000)
+    # Conector de sincronización (Etapa 2), ej.: "impotools". Vacío = manual.
+    conector: str = Field(default="", max_length=40)
 
 
 class CrearProveedor(ProveedorBase):
@@ -29,6 +31,7 @@ class ActualizarProveedor(BaseModel):
     sitio_web: str | None = Field(default=None, max_length=300)
     direccion: str | None = Field(default=None, max_length=240)
     notas: str | None = Field(default=None, max_length=2000)
+    conector: str | None = Field(default=None, max_length=40)
     activo: bool | None = None
 
 
