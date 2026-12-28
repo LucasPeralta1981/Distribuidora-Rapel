@@ -100,6 +100,8 @@ from routes.gestion import router as gestion_router, router_gastos as gastos_rou
 from routes.descuentos import router as descuentos_router
 from routes.auditoria import router as auditoria_router
 from services.auditoria_middleware import AuditoriaMiddleware
+# Etapa 4
+from routes.seguridad import router_tienda as seguridad_tienda_router, router_admin as seguridad_admin_router
 
 app = FastAPI(
     title="Rapel Ecommerce API"
@@ -230,6 +232,8 @@ for router_etapa in (
     gestion_router,
     descuentos_router,
     auditoria_router,
+    seguridad_tienda_router,
+    seguridad_admin_router,
 ):
     app.include_router(router_etapa)
 

@@ -4,6 +4,14 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { desgloseIvaIncluido } from "../../lib/etapa1.mjs";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
+import { codigoError, medioInicial, nombreMedio, textoError } from "../../lib/etapa4.mjs";
+import PagoTransferencia from "../../components/PagoTransferencia";
+
+// Si el backend todavía no tiene la Etapa 4, se ofrece lo de siempre.
+const METODOS_LEGADOS = [
+  { codigo: "EFECTIVO", nombre: "Efectivo", instrucciones: "Pago manual / efectivo." },
+  { codigo: "MERCADOPAGO", nombre: "Mercado Pago", instrucciones: "Generar pago mediante Mercado Pago." },
+];
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -40,6 +48,8 @@ export default function CheckoutPage() {
   const [tipoEntrega, setTipoEntrega] = useState("RETIRO");
   const [direccionEnvio, setDireccionEnvio] = useState("");
   const [tarifaEnvio, setTarifaEnvio] = useState(null);
+  const [metodos, setMetodos] = useState(null);
+  const [cuentaCorriente, setCuentaCorriente] = useState(null);
 
   const [error, setError] = useState("");
   const [pedidoCreado, setPedidoCreado] = useState(null);
@@ -122,6 +132,30 @@ export default function CheckoutPage() {
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!clienteEmail) return undefined;
+    let activa = true;
+    authFetch(`${API_URL}/pagos/metodos`)
+      .then(async (respuesta) => {
+        const datos = await respuesta.json().catch(() => ({}));
+        if (!activa) return;
+        const lista = respuesta.ok ? datos.metodos || [] : respuesta.status === 404 ? METODOS_LEGADOS : [];
+        setMetodos(lista);
+        setCuentaCorriente(respuesta.ok ? datos.cuenta_corriente || null : null);
+        setMedioPago((actual) => medioInicial(lista, actual));
+      })
+      .catch(() => {
+        if (!activa) return;
+        setMetodos(METODOS_LEGADOS);
+        setMedioPago((actual) => medioInicial(METODOS_LEGADOS, actual));
+      });
+    return () => {
+      activa = false;
+    };
+  }, [clienteEmail]);
+
+  const metodoElegido = (metodos || []).find((m) => m.codigo === medioPago);
+
   // ==========================================
   // CREAR PEDIDO
   // ==========================================
@@ -134,7 +168,9 @@ export default function CheckoutPage() {
     const datos = await respuesta.json();
 
     if (!respuesta.ok) {
-      throw new Error(datos.detail || "No se pudo generar el link de pago.");
+      const error = new Error(textoError(datos.detail, "No se pudo generar el link de pago."));
+      error.codigo = codigoError(datos.detail);
+      throw error;
     }
 
     if (!datos.checkout_url) {
@@ -191,7 +227,7 @@ export default function CheckoutPage() {
 
       if (!respuesta.ok) {
         throw new Error(
-          datos.detail || "No se pudo crear el pedido"
+          textoError(datos.detail, "No se pudo crear el pedido")
         );
       }
 
@@ -288,8 +324,11 @@ export default function CheckoutPage() {
                 </p>
 
                 <p className="font-semibold">
-                  {medioPago}
+                  {nombreMedio(pedidoCreado.medio_pago || medioPago)}
                 </p>
+                {metodoElegido?.instrucciones && (
+                  <p className="mt-1 text-sm text-gray-500">{metodoElegido.instrucciones}</p>
+                )}
               </div>
 
               <div>
@@ -329,6 +368,10 @@ export default function CheckoutPage() {
               </div>
 
             </div>
+
+            {(pedidoCreado.medio_pago || medioPago) === "TRANSFERENCIA" && (
+              <PagoTransferencia pedidoId={pedidoCreado.pedido_id} />
+            )}
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
 
@@ -520,55 +563,32 @@ export default function CheckoutPage() {
               </p>
 
               <div className="mt-5 space-y-3">
-
-                <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-gray-50">
-
-                  <input
-                    type="radio"
-                    name="medio_pago"
-                    value="EFECTIVO"
-                    checked={medioPago === "EFECTIVO"}
-                    onChange={(e) =>
-                      setMedioPago(e.target.value)
-                    }
-                  />
-
-                  <div>
-                    <p className="font-semibold">
-                      Efectivo
-                    </p>
-
-                    <p className="text-sm text-gray-500">
-                      Pago manual / efectivo.
-                    </p>
-                  </div>
-
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-gray-50">
-
-                  <input
-                    type="radio"
-                    name="medio_pago"
-                    value="MERCADOPAGO"
-                    checked={medioPago === "MERCADOPAGO"}
-                    onChange={(e) =>
-                      setMedioPago(e.target.value)
-                    }
-                  />
-
-                  <div>
-                    <p className="font-semibold">
-                      Mercado Pago
-                    </p>
-
-                    <p className="text-sm text-gray-500">
-                      Generar pago mediante Mercado Pago.
-                    </p>
-                  </div>
-
-                </label>
-
+                {metodos === null && <p className="text-sm text-gray-500">Cargando medios de pago…</p>}
+                {metodos !== null && metodos.length === 0 && (
+                  <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+                    No hay medios de pago disponibles en este momento. Escribinos por WhatsApp.
+                  </p>
+                )}
+                {(metodos || []).map((metodo) => (
+                  <label key={metodo.codigo} className="flex cursor-pointer items-center gap-3 rounded-lg border p-4 hover:bg-gray-50">
+                    <input
+                      type="radio"
+                      name="medio_pago"
+                      value={metodo.codigo}
+                      checked={medioPago === metodo.codigo}
+                      onChange={(e) => setMedioPago(e.target.value)}
+                    />
+                    <div>
+                      <p className="font-semibold">{metodo.nombre || nombreMedio(metodo.codigo)}</p>
+                      {metodo.instrucciones && <p className="text-sm text-gray-500">{metodo.instrucciones}</p>}
+                      {metodo.codigo === "CUENTA_CORRIENTE" && cuentaCorriente && (
+                        <p className="text-sm text-gray-500">
+                          Disponible: ${Number(cuentaCorriente.disponible || 0).toLocaleString("es-AR")}
+                        </p>
+                      )}
+                    </div>
+                  </label>
+                ))}
               </div>
 
             </div>
@@ -640,7 +660,7 @@ export default function CheckoutPage() {
 
               <button
                 onClick={crearPedido}
-                disabled={procesando}
+                disabled={procesando || !medioPago}
                 className="mt-6 w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
               >
                 {procesando
@@ -651,7 +671,9 @@ export default function CheckoutPage() {
               <p className="mt-3 text-center text-sm text-gray-500">
                 {medioPago === "MERCADOPAGO"
                   ? "Se registrará tu pedido y continuarás a Mercado Pago para pagar."
-                  : "Al confirmar, se registrará tu pedido."}
+                  : medioPago === "TRANSFERENCIA"
+                    ? "Al confirmar, te mostramos los datos para transferir y podés subir el comprobante."
+                    : "Al confirmar, se registrará tu pedido."}
               </p>
 
             </div>

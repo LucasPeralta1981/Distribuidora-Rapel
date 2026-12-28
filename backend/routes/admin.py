@@ -5,16 +5,21 @@ from database.mongodb import db
 from services.security_service import verificar_admin
 from services.pedido_service import devolver_stock_pedido
 from services.factura_service import crear_factura
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime, timezone
+
+from services import auditoria_service, medios_pago_service
 
 
 class RegistrarPago(BaseModel):
     medio: str = "EFECTIVO"
-    nota: str = ""
+    # Etapa 4: el motivo/nota es obligatorio para marcar un pago (control interno).
+    nota: str = Field(default="", max_length=500)
+    referencia: str = Field(default="", max_length=120)
 
 
-MEDIOS_PAGO_MANUAL = {"EFECTIVO", "TRANSFERENCIA", "MERCADOPAGO", "TARJETA", "OTRO"}
+MEDIOS_PAGO_MANUAL = {"EFECTIVO", "TRANSFERENCIA", "MERCADOPAGO", "TARJETA", "CUENTA_CORRIENTE", "OTRO"}
+MOTIVO_MINIMO = 5
 
 router = APIRouter(
     prefix="/admin",
@@ -374,6 +379,10 @@ def cancelar_pedido(
 
     if resultado.modified_count:
         devolver_stock_pedido(pedido_id)
+        try:
+            medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id))
+        except Exception:
+            pass
 
     return {
         "ok": True,
@@ -386,10 +395,18 @@ def cancelar_pedido(
 # ==========================================
 
 @router.put("/pedido/{pedido_id}/registrar-pago")
-def registrar_pago_manual(pedido_id: str, datos: RegistrarPago):
+def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = Depends(verificar_admin)):
+    if not isinstance(usuario, dict):
+        usuario = {}
     medio = datos.medio.strip().upper()
     if medio not in MEDIOS_PAGO_MANUAL:
         raise HTTPException(status_code=400, detail="Medio de pago inválido")
+    motivo = (datos.nota or "").strip()
+    if len(motivo) < MOTIVO_MINIMO:
+        raise HTTPException(
+            status_code=400,
+            detail="Indicá el motivo o la referencia del pago (mínimo 5 caracteres). Queda registrado en Auditoría.",
+        )
 
     try:
         filtro = {"_id": ObjectId(pedido_id)}
@@ -403,15 +420,48 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago):
         raise HTTPException(status_code=409, detail="El pedido está cancelado")
 
     if pedido.get("estado_pago") != "APROBADO":
-        db.pedidos.update_one(
-            filtro,
-            {"$set": {
-                "estado_pago": "APROBADO",
-                "medio_pago": medio,
-                "nota_pago": datos.nota.strip(),
-                "fecha_pago": datetime.now(timezone.utc),
-            }},
+        ahora = datetime.now(timezone.utc)
+        cambios = {
+            "estado_pago": "APROBADO",
+            "medio_pago": medio,
+            "nota_pago": motivo,
+            "fecha_pago": ahora,
+            "pago_registrado_por": usuario.get("email", ""),
+        }
+        if pedido.get("medio_pago") and pedido.get("medio_pago") != medio:
+            cambios["medio_pago_elegido"] = pedido.get("medio_pago")
+        if pedido.get("comprobante"):
+            cambios["comprobante.estado"] = "APROBADO"
+        db.pedidos.update_one(filtro, {"$set": cambios})
+        try:
+            db.pagos.update_one(
+                {"payment_id": f"MANUAL-{pedido_id}"},
+                {"$set": {
+                    "pedido_id": str(pedido_id),
+                    "cliente_email": pedido.get("cliente_email", ""),
+                    "payment_id": f"MANUAL-{pedido_id}",
+                    "monto": pedido.get("total", 0),
+                    "medio_pago": medio,
+                    "estado": "APROBADO",
+                    "referencia": (datos.referencia or "").strip(),
+                    "motivo": motivo,
+                    "registrado_por": usuario.get("email", ""),
+                    "fecha": ahora,
+                }},
+                upsert=True,
+            )
+        except Exception:
+            pass
+        auditoria_service.registrar(
+            db, usuario, "pago", "marcar_pagado", pedido_id,
+            {"estado_pago": pedido.get("estado_pago"), "total": pedido.get("total")},
+            {"estado_pago": "APROBADO", "total": pedido.get("total"), "medio": medio},
+            motivo=motivo, sensible=True,
         )
+        try:
+            medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=filtro["_id"]))
+        except Exception:
+            pass
 
     factura = crear_factura(pedido_id)
     return {

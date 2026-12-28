@@ -58,6 +58,6 @@ def test_registrar_pago_manual_aprueba_y_factura(monkeypatch):
     db.pedidos.find_one.return_value = {"_id": "1", "estado": "PENDIENTE", "estado_pago": "PENDIENTE"}
     monkeypatch.setattr(admin, "db", db)
     monkeypatch.setattr(admin, "crear_factura", lambda pedido_id: {"numero": 7})
-    r = admin.registrar_pago_manual("6b20447059e1320857e02f20", admin.RegistrarPago(medio="transferencia"))
+    r = admin.registrar_pago_manual("6b20447059e1320857e02f20", admin.RegistrarPago(medio="transferencia", nota="Transferencia recibida"))
     assert r["numero_factura"] == 7
     assert db.pedidos.update_one.call_args.args[1]["$set"]["estado_pago"] == "APROBADO"

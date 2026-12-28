@@ -144,6 +144,8 @@ def ingresar_con_google(datos: IngresoGoogle):
         "debe_cambiar_password": False,
         "google_sub": sub,
         "origen_registro": "GOOGLE",
+        # Google ya verificó el email (Etapa 4).
+        "email_verificado": True,
         "fecha_registro": _ahora(),
     }
     try:

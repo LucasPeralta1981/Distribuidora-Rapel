@@ -2,7 +2,9 @@ import logging
 import hmac
 import os
 
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pymongo.errors import DuplicateKeyError
 from database.mongodb import db
 from models.cliente import Cliente
@@ -15,6 +17,7 @@ from services.password_service import (
 
 from services.jwt_service import create_token
 from services.security_service import obtener_usuario_actual
+from services.seguridad_service import LOGIN_FALLIDOS_EMAIL, LOGIN_POR_IP
 
 router = APIRouter(
     prefix="/auth",
@@ -148,6 +151,10 @@ def registro(cliente: Cliente):
             "saldo_cta_cte": 0,
             "activo": True,
             "debe_cambiar_password": False,
+            # Etapa 4: la verificación solo se pide antes del primer pago
+            # online alto, y solo si está configurada.
+            "email_verificado": False,
+            "fecha_registro": datetime.now(timezone.utc).replace(tzinfo=None),
         })
 
         nuevo_cliente["password"] = hash_password(
@@ -176,7 +183,16 @@ def registro(cliente: Cliente):
 # LOGIN
 # ==========================
 
-@router.post("/login")
+def limite_login_por_ip(request: Request):
+    ip = request.client.host if request.client else "desconocida"
+    if LOGIN_POR_IP.sumar(ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos de ingreso. Esperá unos minutos y volvé a probar."
+        )
+
+
+@router.post("/login", dependencies=[Depends(limite_login_por_ip)])
 def login(data: dict):
 
     email = data.get("email")
@@ -190,6 +206,13 @@ def login(data: dict):
 
     email = email.strip().lower()
 
+    # Etapa 4: después de varios intentos fallidos se frena unos minutos.
+    if LOGIN_FALLIDOS_EMAIL.superado(email):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos fallidos. Esperá 15 minutos o recuperá tu contraseña."
+        )
+
     usuario = db.clientes.find_one(
         {"email": email}
     )
@@ -200,11 +223,13 @@ def login(data: dict):
         or not verify_password(password, usuario.get("password", ""))
     ):
 
+        LOGIN_FALLIDOS_EMAIL.sumar(email)
         raise HTTPException(
             status_code=401,
             detail="Credenciales inválidas"
         )
 
+    LOGIN_FALLIDOS_EMAIL.limpiar(email)
     return respuesta_sesion(usuario)
 
 

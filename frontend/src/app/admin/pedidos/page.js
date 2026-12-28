@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { rutaFacturaPedido } from "../../../lib/etapa1.mjs";
+import { motivoValido } from "../../../lib/etapa4.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -112,12 +113,19 @@ export default function AdminPedidosPage() {
   const [medioPago, setMedioPago] = useState({});
 
   const registrarPago = async (pedidoId) => {
+    // Etapa 4: marcar un pago exige motivo/referencia (queda en Auditoría).
+    const nota = window.prompt("Motivo o referencia del pago (obligatorio, queda en Auditoría):");
+    if (nota === null) return;
+    if (!motivoValido(nota)) {
+      setMensaje({ tipo: "error", texto: "Indicá un motivo o referencia de al menos 5 caracteres." });
+      return;
+    }
     setPedidoEnProceso(pedidoId);
     setMensaje(null);
     try {
       const datos = await solicitudAdmin(`/admin/pedido/${pedidoId}/registrar-pago`, {
         method: "PUT",
-        body: JSON.stringify({ medio: medioPago[pedidoId] || "EFECTIVO" }),
+        body: JSON.stringify({ medio: medioPago[pedidoId] || "EFECTIVO", nota: nota.trim() }),
       });
       await cargarPedidos(filtro);
       setMensaje({
@@ -276,6 +284,11 @@ export default function AdminPedidosPage() {
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full border ${obtenerColorEstado(pedido.estado)}`}>
                           {obtenerEstadoTexto(pedido.estado)}
                         </span>
+                        {pedido.revision?.estado === "PENDIENTE" && (
+                          <a href="/admin/pagos" title={(pedido.revision.motivos || []).join(" · ")} className="ml-1 inline-flex rounded-full border border-red-300 bg-red-50 px-2 text-xs font-semibold leading-5 text-red-700">
+                            Revisar
+                          </a>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm space-x-2">
                         {/* Botones dinámicos según el estado actual */}

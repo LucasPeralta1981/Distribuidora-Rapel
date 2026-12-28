@@ -20,6 +20,7 @@ const SECCIONES = [
   ["/admin/seriales", "Seriales"],
   ["/admin/descuentos", "Descuentos"],
   ["/admin/gestion", "Gestión"],
+  ["/admin/pagos", "Pagos y seguridad"],
   ["/admin/auditoria", "Auditoría"],
   ["/admin/configuracion", "WhatsApp y videos"],
   ...(ACTIVIDAD ? [["/admin/actividad", "Actividad"]] : []),

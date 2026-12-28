@@ -26,6 +26,10 @@ from services.factura_service import (
     crear_factura
 )
 
+from services import seguridad_service
+
+ESTADOS_PENDIENTES_MP = {"pending", "in_process", "authorized", "in_mediation"}
+
 
 router = APIRouter(
     prefix="/webhook",
@@ -122,7 +126,17 @@ async def recibir_webhook(
             raise ValueError("No se encontró el pedido asociado al pago")
 
         monto_pedido = pedido.get("total", 0)
-        if status == "approved" and round(float(monto), 2) != round(float(monto_pedido), 2):
+        moneda = detalle.get("currency_id")
+        if status == "approved" and (
+            round(float(monto), 2) != round(float(monto_pedido), 2)
+            or (moneda and moneda != "ARS")
+        ):
+            # Se marca para revisión (control interno) y se reintenta: nunca
+            # se aprueba un pedido con un monto distinto al total.
+            seguridad_service.marcar_revision(
+                db, pedido_id,
+                [f"Pago aprobado de Mercado Pago por {monto} {moneda or ''} distinto del total {monto_pedido}".strip()]
+            )
             raise ValueError("El monto aprobado no coincide con el total del pedido")
 
         cliente_email = pedido.get("cliente_email", "")
@@ -132,6 +146,25 @@ async def recibir_webhook(
             and pago_existente.get("pedido_id") != str(pedido_id)
         ):
             raise ValueError("El pago ya está asociado a otro pedido")
+
+        if status == "approved" and (
+            pedido.get("estado") in {"CANCELADO", "RECHAZADO"}
+            or pedido.get("stock_devuelto") is True
+        ):
+            # Pago aprobado sobre un pedido cancelado/rechazado: se registra el
+            # dinero, pero el pedido NO se reactiva solo; queda para revisión.
+            registrar_pago(
+                pedido_id=pedido_id,
+                cliente_email=cliente_email,
+                payment_id=payment_id,
+                monto=monto,
+                estado="APROBADO"
+            )
+            seguridad_service.marcar_revision(
+                db, pedido_id,
+                ["Pago aprobado sobre un pedido cancelado o rechazado: revisar stock o devolver el dinero"]
+            )
+            return {"ok": True, "mensaje": "Pago registrado; el pedido quedó para revisión"}
 
         if status == "approved":
             if not marcar_pagado(pedido_id):
@@ -174,7 +207,20 @@ async def recibir_webhook(
 
             return {"ok": True, "mensaje": "Pago rechazado procesado"}
 
-        return {"ok": True, "mensaje": f"Estado pendiente de procesamiento: {status}"}
+        if status in ESTADOS_PENDIENTES_MP:
+            # Idempotente: registra/actualiza el pago en PENDIENTE sin pisar un
+            # pago ya aprobado o rechazado del mismo payment_id.
+            if not pago_existente or pago_existente.get("estado") == "PENDIENTE":
+                registrar_pago(
+                    pedido_id=pedido_id,
+                    cliente_email=cliente_email,
+                    payment_id=payment_id,
+                    monto=monto,
+                    estado="PENDIENTE"
+                )
+            return {"ok": True, "mensaje": "Pago pendiente registrado"}
+
+        return {"ok": True, "mensaje": f"Estado sin acción: {status}"}
 
     except Exception as error:
         logging.exception("Error procesando notificación de Mercado Pago")

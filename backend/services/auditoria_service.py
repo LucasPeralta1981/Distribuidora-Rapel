@@ -12,6 +12,8 @@ from bson import ObjectId
 ENTIDADES = {
     "producto", "precio", "pedido", "cliente", "descuento", "gasto",
     "proveedor", "oferta_proveedor", "serial", "sincronizacion",
+    # Etapa 4
+    "pago", "medios_pago", "antifraude", "cuenta_corriente",
 }
 
 CAMPOS_PRIVADOS = {"password", "password_hash", "token", "token_hash", "google_sub"}
@@ -58,7 +60,8 @@ def _usuario(usuario) -> str:
 
 
 def registrar(database, usuario, entidad: str, accion: str, referencia="",
-              antes=None, despues=None, extra=None) -> bool:
+              antes=None, despues=None, extra=None, motivo: str | None = None,
+              sensible: bool = False) -> bool:
     """Guarda una línea en la colección ``auditoria``. Devuelve True si se guardó."""
     try:
         coleccion = getattr(database, "auditoria", None)
@@ -76,6 +79,11 @@ def registrar(database, usuario, entidad: str, accion: str, referencia="",
         }
         if extra:
             documento["extra"] = _limpio(extra)
+        if motivo:
+            documento["motivo"] = str(motivo)[:500]
+        if sensible:
+            # Etapa 4: acciones sensibles (pagos, importes, revisión antifraude).
+            documento["sensible"] = True
         coleccion.insert_one(documento)
         return True
     except Exception:

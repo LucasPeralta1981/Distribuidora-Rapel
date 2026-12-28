@@ -28,6 +28,29 @@ from services.security_service import (
 from services.pedido_service import devolver_stock_pedido
 from services.precio_service import precio_para_usuario, desglosar_iva_incluido
 from services.descuento_service import calcular_linea, descuentos_vigentes
+from services import medios_pago_service, seguridad_service
+from services.seguridad_service import CHECKOUT_POR_USUARIO
+
+MEDIOS_LEGADOS = {"EFECTIVO": "EFECTIVO", "MERCADOPAGO": "MERCADOPAGO", "MERCADO_PAGO": "MERCADOPAGO",
+                  "TRANSFERENCIA": "TRANSFERENCIA", "CUENTA_CORRIENTE": "CUENTA_CORRIENTE"}
+
+# Campos internos de seguridad que el cliente no ve en sus pedidos (Etapa 4).
+CAMPOS_INTERNOS = ("riesgo", "revision", "sello", "ajuste_por", "pago_registrado_por",
+                   "cuenta_corriente_cargada", "cuenta_corriente_liberada")
+
+
+def vista_cliente(pedido: dict, usuario: dict) -> dict:
+    if usuario.get("rol") == "ADMIN":
+        return pedido
+    for campo in CAMPOS_INTERNOS:
+        pedido.pop(campo, None)
+    if isinstance(pedido.get("comprobante"), dict):
+        pedido["comprobante"] = {k: v for k, v in pedido["comprobante"].items() if k != "archivo_id"}
+    return pedido
+
+
+# Estados que el administrador puede poner a mano. El pago nunca se marca por acá.
+ESTADOS_MANUALES = {"PENDIENTE", "PREPARANDO", "DESPACHADO", "ENTREGADO"}
 
 router = APIRouter(
     prefix="/pedidos",
@@ -82,7 +105,7 @@ def pedidos_por_cliente(
         )
 
         pedidos.append(
-            pedido
+            vista_cliente(pedido, usuario)
         )
 
     return pedidos
@@ -127,6 +150,8 @@ def obtener_pedido(
         usuario
     )
 
+    pedido = vista_cliente(pedido, usuario)
+
     pedido["_id"] = str(
         pedido["_id"]
     )
@@ -144,6 +169,26 @@ def crear_desde_carrito(
 ):
 
     cliente_email = usuario["email"]
+
+    # Etapa 4: límite de intentos de checkout por cuenta (generoso).
+    if CHECKOUT_POR_USUARIO.sumar(str(cliente_email).lower()):
+        raise HTTPException(
+            status_code=429,
+            detail="Hiciste muchos pedidos seguidos. Esperá unos minutos y volvé a intentar."
+        )
+
+    medio_pago = MEDIOS_LEGADOS.get(str(data.medio_pago or "").strip().upper())
+    if not medio_pago:
+        raise HTTPException(status_code=400, detail="Medio de pago inválido")
+    cliente_doc = db.clientes.find_one({"email": cliente_email})
+    if not isinstance(cliente_doc, dict):
+        cliente_doc = None
+    medios_ok = {m["codigo"] for m in medios_pago_service.medios_disponibles(db, cliente_doc)}
+    if medio_pago not in medios_ok:
+        raise HTTPException(
+            status_code=409,
+            detail="Ese medio de pago no está disponible. Elegí otro para continuar."
+        )
 
     carrito = db.carritos.find_one(
         {
@@ -192,6 +237,12 @@ def crear_desde_carrito(
             raise HTTPException(
                 status_code=409,
                 detail="Un producto del carrito ya no está disponible"
+            )
+        # Aceites y neumáticos (y todo lo "solo consulta") nunca se venden online.
+        if producto.get("venta_habilitada") is False or producto.get("solo_consulta") is True:
+            raise HTTPException(
+                status_code=409,
+                detail="El carrito tiene un producto que es sólo de consulta. Quitalo para continuar."
             )
 
         precio = Decimal(str(precio_para_usuario(producto, usuario))).quantize(centavos)
@@ -272,6 +323,17 @@ def crear_desde_carrito(
 
     total_decimal = neto + envio_decimal
 
+    if medio_pago == "CUENTA_CORRIENTE":
+        cuenta = medios_pago_service.cuenta_corriente_de(cliente_doc)
+        if float(total_decimal) > cuenta["disponible"] + 0.001:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "El total supera el disponible de tu cuenta corriente "
+                    f"(${cuenta['disponible']:,.2f}). Elegí otro medio de pago."
+                )
+            )
+
     claim = db.carritos.update_one(
         {
             "_id": carrito["_id"],
@@ -346,7 +408,7 @@ def crear_desde_carrito(
         total,
 
         "medio_pago":
-        data.medio_pago,
+        medio_pago,
 
         "nombre_facturacion": data.nombre_facturacion,
         "dni_cuit": data.dni_cuit,
@@ -364,15 +426,52 @@ def crear_desde_carrito(
         pedido["descuento_especial"] = float(descuento_especial_decimal)
         pedido["descuentos_aplicados"] = detalle_descuentos
 
-    try:
-        resultado = db.pedidos.insert_one(pedido)
-    except Exception:
+    # Etapa 4: puntaje de riesgo (solo marca "revisar"; nunca frena la compra).
+    antifraude = seguridad_service.configuracion_antifraude(db)
+    if antifraude.get("activo"):
+        riesgo = seguridad_service.evaluar_riesgo(db, cliente_doc, pedido, antifraude)
+        pedido["riesgo"] = {"puntaje": riesgo["puntaje"], "motivos": riesgo["motivos"]}
+        if riesgo["revisar"]:
+            pedido["revision"] = {
+                "estado": "PENDIENTE", "puntaje": riesgo["puntaje"],
+                "motivos": riesgo["motivos"], "fecha": datetime.now(),
+            }
+
+    def revertir_reservas():
         for reservado in reservados:
             aumentar_stock(reservado["codigo"], reservado["cantidad"])
         db.carritos.update_one(
             {"_id": carrito["_id"]},
             {"$unset": {"pedido_en_proceso": ""}}
         )
+
+    if medio_pago == "CUENTA_CORRIENTE":
+        if not medios_pago_service.cargar_cuenta_corriente(db, cliente_email, total):
+            revertir_reservas()
+            raise HTTPException(
+                status_code=409,
+                detail="No se pudo cargar el pedido a tu cuenta corriente (límite de crédito)."
+            )
+        pedido["cuenta_corriente_cargada"] = True
+
+    # Sello de integridad de importes (detecta cambios hechos por fuera del sistema).
+    sello = seguridad_service.sellar(pedido)
+    if sello:
+        pedido["sello"] = sello
+
+    try:
+        resultado = db.pedidos.insert_one(pedido)
+    except Exception:
+        if pedido.get("cuenta_corriente_cargada"):
+            try:
+                cliente_actual = db.clientes.find_one({"email": cliente_email}) or {}
+                db.clientes.update_one(
+                    {"email": cliente_email},
+                    {"$set": {"saldo_cta_cte": round(max(0.0, float(cliente_actual.get("saldo_cta_cte", 0) or 0) - total), 2)}}
+                )
+            except Exception:
+                pass
+        revertir_reservas()
         raise
 
     db.carritos.delete_one({"_id": carrito["_id"]})
@@ -399,7 +498,10 @@ def crear_desde_carrito(
         total,
 
         "costo_envio":
-        costo_envio
+        costo_envio,
+
+        "medio_pago":
+        medio_pago
     }
     
     
@@ -413,6 +515,18 @@ def cambiar_estado(
     estado: str,
     _: dict = Depends(verificar_admin)
 ):
+
+    # Etapa 4 (control interno): el pago y la cancelación tienen sus propias
+    # rutas, con motivo y auditoría. Por acá solo se mueve el estado logístico.
+    estado = str(estado or "").strip().upper()
+    if estado not in ESTADOS_MANUALES:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Estado inválido. Para marcar un pago usá \"Registrar pago\" "
+                "y para cancelar, \"Cancelar\"."
+            )
+        )
 
     try:
 
@@ -641,6 +755,10 @@ def cancelar_pedido(
 
         if resultado.modified_count:
             devolver_stock_pedido(pedido_id)
+            try:
+                medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id))
+            except Exception:
+                pass
 
     except HTTPException:
         raise

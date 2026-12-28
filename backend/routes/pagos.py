@@ -6,8 +6,10 @@ from bson import ObjectId
 from database.mongodb import db
 
 from services.mercadopago_service import (
-    crear_preferencia
+    crear_preferencia,
+    mp_configurado
 )
+from services import auditoria_service, seguridad_service
 
 from services.pago_service import (
     listar_pagos,
@@ -158,16 +160,65 @@ def crear_link_pago(
             detail="No se puede cobrar un pedido cancelado o rechazado"
         )
 
+    if not mp_configurado():
+        raise HTTPException(
+            status_code=503,
+            detail="Mercado Pago no está disponible en este momento. Elegí otro medio de pago."
+        )
+
+    if pedido.get("medio_pago") == "CUENTA_CORRIENTE":
+        raise HTTPException(
+            status_code=409,
+            detail="Este pedido está cargado a cuenta corriente."
+        )
+
+    try:
+        total_pedido = round(float(pedido.get("total") or 0), 2)
+    except (TypeError, ValueError):
+        total_pedido = 0
+    if total_pedido <= 0:
+        raise HTTPException(status_code=409, detail="El pedido no tiene un total válido para cobrar.")
+
+    # Etapa 4: verificación de email antes del primer pago online alto
+    # (solo cuentas nuevas y solo si está configurado el monto y el email).
+    cliente = db.clientes.find_one({"email": pedido.get("cliente_email", "")})
+    if seguridad_service.requiere_verificacion_email(
+        db, cliente if isinstance(cliente, dict) else None, total_pedido
+    ):
+        try:
+            from routes.seguridad import enviar_verificacion, preparar_verificacion
+            enlace = preparar_verificacion(pedido.get("cliente_email", ""))
+            if enlace:
+                enviar_verificacion(pedido.get("cliente_email", ""), enlace)
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "codigo": "EMAIL_NO_VERIFICADO",
+                "mensaje": (
+                    "Antes de tu primer pago online por este monto necesitamos verificar tu email. "
+                    "Te enviamos un enlace: abrilo y volvé a intentar. También podés elegir otro medio de pago."
+                ),
+            }
+        )
+
     # --------------------------------------
     # CREAR PREFERENCIA MERCADO PAGO
     # --------------------------------------
 
-    pago = crear_preferencia(
-
-        f"Pedido RAPEL {pedido_id}",
-
-        pedido["total"]
-    )
+    try:
+        pago = crear_preferencia(
+            f"Pedido RAPEL {pedido_id}",
+            total_pedido,
+            payer_email=pedido.get("cliente_email") or None,
+            pedido_id=pedido_id
+        )
+    except RuntimeError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="No se pudo iniciar el pago con Mercado Pago. Probá de nuevo en unos minutos."
+        ) from error
 
     # --------------------------------------
     # GUARDAR DATOS DE MERCADO PAGO
@@ -238,8 +289,17 @@ def registrar_pago_manual(
     referencia: str,
 
     cliente_email: str | None = None,
-    _: dict = Depends(verificar_admin)
+    motivo: str | None = None,
+    usuario_admin: dict = Depends(verificar_admin)
 ):
+
+    # Etapa 4: marcar un pago exige motivo (queda en Auditoría como acción sensible).
+    motivo = (motivo or "").strip()
+    if len(motivo) < 5:
+        raise HTTPException(
+            status_code=400,
+            detail="Indicá el motivo del pago manual (mínimo 5 caracteres)."
+        )
 
     # --------------------------------------
     # VALIDAR ID DEL PEDIDO
@@ -435,6 +495,14 @@ def registrar_pago_manual(
                 "el pedido como pagado"
             )
         )
+
+    auditoria_service.registrar(
+        db, usuario_admin, "pago", "pago_manual", pedido_id,
+        {"estado_pago": pedido.get("estado_pago"), "total": pedido.get("total")},
+        {"estado_pago": "APROBADO", "total": pedido.get("total"), "medio": medio_pago,
+         "referencia": referencia},
+        motivo=motivo, sensible=True,
+    )
 
     factura = crear_factura(pedido_id)
 

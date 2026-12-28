@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { API_URL, authFetch } from "../../../lib/api";
+import { nombreMedio } from "../../../lib/etapa4.mjs";
+import PagoTransferencia from "../../../components/PagoTransferencia";
 
 async function obtenerPedido(pedidoId, signal) {
   const respuesta = await authFetch(
@@ -610,8 +612,9 @@ export default function PedidoDetallePage() {
               </p>
 
               <p className="mt-1 font-semibold">
-                {pedido.medio_pago ||
-                  "No especificado"}
+                {pedido.medio_pago
+                  ? nombreMedio(pedido.medio_pago)
+                  : "No especificado"}
               </p>
             </div>
 
@@ -642,6 +645,10 @@ export default function PedidoDetallePage() {
               </p>
 
             </div>
+          )}
+
+          {pedido.medio_pago === "TRANSFERENCIA" && pedido.estado !== "CANCELADO" && (
+            <PagoTransferencia pedidoId={pedido._id} />
           )}
 
         </div>
