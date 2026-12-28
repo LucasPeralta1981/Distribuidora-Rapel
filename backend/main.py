@@ -84,6 +84,14 @@ from routes.videos import (
     router as videos_router
 )
 
+from routes.cuenta import (
+    router as cuenta_router
+)
+
+from routes.actividad import (
+    router as actividad_router
+)
+
 app = FastAPI(
     title="Rapel Ecommerce API"
 )
@@ -192,6 +200,14 @@ app.include_router(
 
 app.include_router(
     videos_router
+)
+
+app.include_router(
+    cuenta_router
+)
+
+app.include_router(
+    actividad_router
 )
 
 # ==========================================

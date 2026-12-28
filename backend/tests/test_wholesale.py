@@ -120,9 +120,9 @@ class WholesalePriceTests(unittest.TestCase):
         pedido = database.pedidos.insert_one.call_args.args[0]
         self.assertEqual(pedido["items"][0]["precio"], 75)
         self.assertEqual(pedido["subtotal"], 150)
-        self.assertEqual(pedido["iva"], 31.5)
-        self.assertEqual(pedido["total"], 181.5)
-        self.assertEqual(resultado["total"], 181.5)
+        self.assertEqual(pedido["iva"], 26.03)
+        self.assertEqual(pedido["total"], 150)
+        self.assertEqual(resultado["total"], 150)
 
     def test_csv_import_accepts_optional_wholesale_price(self):
         contenido = (

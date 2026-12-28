@@ -6,6 +6,9 @@ import { esAdminLocal, mensajeError, pedidoAdmin } from "../../../lib/admin";
 import { codigoVisible, normalizarTexto } from "../../../lib/catalogo.mjs";
 import { useConfiguracionPublica } from "../../../lib/configuracion";
 import { formatearPrecio } from "../../../lib/tienda.mjs";
+import { desgloseIvaIncluido } from "../../../lib/etapa1.mjs";
+
+const LEYENDA_NO_FISCAL = "Comprobante no válido como factura";
 
 const CLAVE_NUMERO = "rapel_presupuesto_numero";
 
@@ -35,9 +38,12 @@ function Presupuestos() {
   const router = useRouter();
   const parametros = useSearchParams();
   const pedidoId = parametros.get("pedido") || "";
+  // ?tipo=factura: mismo documento, como comprobante (sin CAE de ARCA todavía).
+  const esFactura = Boolean(pedidoId) && parametros.get("tipo") === "factura";
   const configuracion = useConfiguracionPublica();
 
-  const [tipo, setTipo] = useState(pedidoId ? "Nota de pedido" : "Presupuesto");
+  const [tipo, setTipo] = useState(esFactura ? "Factura" : pedidoId ? "Nota de pedido" : "Presupuesto");
+  const [fechaDocumento, setFechaDocumento] = useState("");
   const [numero, setNumero] = useState("");
   const [cliente, setCliente] = useState({ nombre: "", cuit: "", telefono: "", email: "", direccion: "" });
   const [items, setItems] = useState([]);
@@ -86,9 +92,27 @@ function Presupuestos() {
           iva: Number(p.iva || 0),
           envio: Number(p.costo_envio || 0),
           total: Number(p.total || 0),
+          ivaIncluido: Boolean(p.iva_incluido),
           entrega: p.tipo_entrega,
           estado: p.estado,
         });
+        if (esFactura) {
+          pedidoAdmin(`/facturas/comprobante/${encodeURIComponent(pedidoId)}`, { method: "POST" }).then((f) => {
+            if (!activo) return;
+            if (!f.ok) {
+              setAviso(mensajeError(f, "No se pudo generar el comprobante. Revisá que el backend esté actualizado."));
+              setNumero("");
+              return;
+            }
+            setNumero(String(f.datos.numero || "").padStart(8, "0"));
+            if (f.datos.fecha) {
+              const fecha = new Date(f.datos.fecha);
+              if (!Number.isNaN(fecha.getTime())) {
+                setFechaDocumento(fecha.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }));
+              }
+            }
+          });
+        }
       });
     } else {
       window.setTimeout(() => setNumero(String(siguienteNumero()).padStart(5, "0")), 0);
@@ -96,7 +120,7 @@ function Presupuestos() {
     return () => {
       activo = false;
     };
-  }, [pedidoId, router]);
+  }, [pedidoId, esFactura, router]);
 
   const sugerencias = useMemo(() => {
     const termino = normalizarTexto(busqueda.trim());
@@ -138,6 +162,8 @@ function Presupuestos() {
     setObservaciones("");
     setDescuento("0");
     setTotalesPedido(null);
+    setTipo("Presupuesto");
+    setFechaDocumento("");
     setNumero(String(siguienteNumero()).padStart(5, "0"));
     if (pedidoId) router.replace("/admin/presupuestos");
   }
@@ -167,14 +193,15 @@ function Presupuestos() {
             <div className="grid grid-cols-2 gap-3">
               <label className="grid gap-1 text-xs font-medium text-slate-600">
                 Tipo de documento
-                <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="campo text-sm">
+                <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="campo text-sm" disabled={esFactura}>
+                  {esFactura && <option>Factura</option>}
                   <option>Presupuesto</option>
                   <option>Nota de pedido</option>
                 </select>
               </label>
               <label className="grid gap-1 text-xs font-medium text-slate-600">
                 Número
-                <input value={numero} onChange={(e) => setNumero(e.target.value)} className="campo text-sm" />
+                <input value={numero} onChange={(e) => setNumero(e.target.value)} readOnly={esFactura} className="campo text-sm" />
               </label>
             </div>
             {[
@@ -270,7 +297,10 @@ function Presupuestos() {
             <div className="text-right">
               <p className="text-lg font-bold uppercase tracking-wide text-slate-900">{tipo}</p>
               <p className="text-xs text-slate-500">N.º {numero || "—"}</p>
-              <p className="text-xs text-slate-500">Fecha: {hoy()}</p>
+              <p className="text-xs text-slate-500">Fecha: {fechaDocumento || hoy()}</p>
+              {tipo === "Factura" && (
+                <p className="mt-1 rounded border border-red-300 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700">{LEYENDA_NO_FISCAL}</p>
+              )}
             </div>
           </header>
 
@@ -312,16 +342,21 @@ function Presupuestos() {
               <>
                 <Fila etiqueta="Subtotal" valor={totalesPedido.subtotal} />
                 {totalesPedido.descuento > 0 && <Fila etiqueta="Descuento" valor={-totalesPedido.descuento} />}
-                {totalesPedido.iva > 0 && <Fila etiqueta="IVA" valor={totalesPedido.iva} />}
+                {!totalesPedido.ivaIncluido && totalesPedido.iva > 0 && <Fila etiqueta="IVA" valor={totalesPedido.iva} />}
                 {totalesPedido.envio > 0 && <Fila etiqueta="Envío" valor={totalesPedido.envio} />}
                 <Fila etiqueta="Total" valor={totalesPedido.total} fuerte />
+                {totalesPedido.ivaIncluido && totalesPedido.iva > 0 && (
+                  <p className="pt-1 text-right text-[11px] text-slate-500">
+                    IVA incluido (21%): {formatearPrecio(totalesPedido.iva)} · Neto gravado: {formatearPrecio(Math.max(0, totalesPedido.subtotal - totalesPedido.descuento - totalesPedido.iva))}
+                  </p>
+                )}
               </>
             ) : (
               <>
                 <Fila etiqueta="Subtotal" valor={subtotal} />
                 {montoDescuento > 0 && <Fila etiqueta={`Descuento ${porcentajeDescuento} %`} valor={-montoDescuento} />}
                 <Fila etiqueta="Total" valor={total} fuerte />
-                <p className="pt-1 text-right text-[11px] text-slate-500">Precios en pesos, IVA incluido.</p>
+                <p className="pt-1 text-right text-[11px] text-slate-500">Precios en pesos, IVA incluido ({formatearPrecio(desgloseIvaIncluido(total).iva)}).</p>
               </>
             )}
           </section>
@@ -335,6 +370,11 @@ function Presupuestos() {
           {usaTotalesPedido && (
             <p className="mt-6 text-xs text-slate-500">
               Pedido web {pedidoId} · Entrega: {totalesPedido.entrega === "ENVIO" ? "envío a domicilio" : "retiro"} · Estado: {String(totalesPedido.estado || "").toLowerCase()}
+            </p>
+          )}
+          {tipo === "Factura" && (
+            <p className="mt-4 text-center text-[11px] font-semibold uppercase tracking-wide text-red-700">
+              {LEYENDA_NO_FISCAL} · Documento interno sin CAE (pendiente integración con ARCA)
             </p>
           )}
           <p className="mt-10 grid grid-cols-2 gap-10 text-center text-xs text-slate-500 print:mt-16">

@@ -42,8 +42,12 @@ def obtener_numero_factura():
 # CREAR FACTURA
 # ==========================================
 
+LEYENDA_NO_FISCAL = "Comprobante no válido como factura"
+
+
 def crear_factura(
-    pedido_id
+    pedido_id,
+    exigir_pago=True
 ):
 
     pedido_id_str = str(
@@ -92,7 +96,10 @@ def crear_factura(
 
         return None
 
-    if pedido.get("estado_pago") != "APROBADO":
+    if exigir_pago and pedido.get("estado_pago") != "APROBADO":
+        return None
+
+    if pedido.get("estado") == "CANCELADO":
         return None
 
     # ----------------------------------
@@ -153,7 +160,12 @@ def crear_factura(
         ),
 
         "estado":
-        "EMITIDA"
+        "EMITIDA",
+
+        # Hasta integrar ARCA (CAE) el comprobante es interno.
+        "valida_fiscal": False,
+
+        "leyenda": LEYENDA_NO_FISCAL
     }
 
     db.facturas.insert_one(

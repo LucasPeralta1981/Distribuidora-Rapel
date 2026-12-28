@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { desgloseIvaIncluido } from "../../lib/etapa1.mjs";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 
 function suscribirCambiosDeSesion(callback) {
@@ -52,9 +53,10 @@ export default function CheckoutPage() {
   const subtotalProductos = Number(carrito?.total || 0);
   const descuentoEstimado = Number(carrito?.descuento || 0);
   const baseImponibleEstimada = Math.max(0, subtotalProductos - descuentoEstimado);
-  const ivaEstimado = Number((baseImponibleEstimada * 0.21).toFixed(2));
+  // Los precios ya incluyen IVA: solo se informa el IVA contenido.
+  const ivaIncluido = desgloseIvaIncluido(baseImponibleEstimada).iva;
   const costoEnvioEstimado = tipoEntrega === "ENVIO" ? Number(tarifaEnvio?.monto || 0) : 0;
-  const totalEstimado = baseImponibleEstimada + ivaEstimado + costoEnvioEstimado;
+  const totalEstimado = baseImponibleEstimada + costoEnvioEstimado;
 
   // ==========================================
   // CARGAR CARRITO
@@ -610,7 +612,7 @@ export default function CheckoutPage() {
 
                 {descuentoEstimado > 0 && <div className="flex justify-between text-green-700"><span>Descuento</span><span>− ${descuentoEstimado.toLocaleString("es-AR")}</span></div>}
 
-                <div className="flex justify-between text-sm"><span className="text-gray-600">IVA estimado (21%)</span><span>${ivaEstimado.toLocaleString("es-AR")}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-gray-500">IVA incluido (21%)</span><span className="text-gray-500">${ivaIncluido.toLocaleString("es-AR")}</span></div>
 
                 <div className="flex justify-between text-sm"><span className="text-gray-600">Envío</span><span>{tipoEntrega === "ENVIO" ? `$${costoEnvioEstimado.toLocaleString("es-AR")}` : "Retiro sin cargo"}</span></div>
 

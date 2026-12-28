@@ -7,6 +7,7 @@ import { filtrarProductos, marcaVisible } from "../../lib/catalogo.mjs";
 import { API_URL, getCurrentUser } from "../../lib/api";
 import { useConfiguracionPublica } from "../../lib/configuracion";
 import { useAgregarAlCarrito } from "../../lib/useAgregarAlCarrito";
+import { registrarActividad } from "../../lib/actividad";
 import Aviso from "../../components/Aviso";
 import TarjetaProducto, { GrillaProductos } from "../../components/TarjetaProducto";
 
@@ -97,6 +98,14 @@ function Listado({ productos, cargando, error, busquedaInicial, categoriaInicial
     () => filtrarProductos(catalogo, { busqueda, categoria, marca, soloConStock, orden }),
     [busqueda, catalogo, categoria, marca, orden, soloConStock]
   );
+
+  // Registra la búsqueda cuando el usuario deja de escribir (sin bloquear nada).
+  useEffect(() => {
+    const termino = busqueda.trim();
+    if (termino.length < 2) return undefined;
+    const temporizador = window.setTimeout(() => registrarActividad("busqueda", { termino }), 1200);
+    return () => window.clearTimeout(temporizador);
+  }, [busqueda]);
 
   const hayFiltros = busqueda || categoria || marca || soloConStock || orden !== "relevancia";
   const titulo = busqueda ? `Resultados para “${busqueda}”` : categoria || (marca ? marca : "Todos los productos");

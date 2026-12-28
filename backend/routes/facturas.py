@@ -12,6 +12,7 @@ from services.pdf_service import (
 )
 
 from services.factura_service import (
+    LEYENDA_NO_FISCAL,
     crear_factura
 )
 from services.security_service import (
@@ -210,4 +211,42 @@ def generar_factura_manual(
             factura["_id"]
         )
 
+    return factura
+
+
+# ==========================================
+# COMPROBANTE (FORMATO PRESUPUESTO) - ADMIN
+# ==========================================
+# Genera (o devuelve si ya existe) el comprobante de un pedido no cancelado.
+# No tiene CAE: se marca "Comprobante no válido como factura" hasta integrar ARCA.
+
+@router.post("/comprobante/{pedido_id}")
+def generar_comprobante(
+    pedido_id: str,
+    _: dict = Depends(verificar_admin)
+):
+
+    try:
+        pedido = db.pedidos.find_one({"_id": ObjectId(pedido_id)})
+    except Exception:
+        raise HTTPException(status_code=400, detail="Pedido inválido")
+
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+
+    if pedido.get("estado") == "CANCELADO":
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede emitir un comprobante de un pedido cancelado"
+        )
+
+    factura = crear_factura(pedido_id, exigir_pago=False)
+    if not factura:
+        raise HTTPException(status_code=409, detail="No se pudo generar el comprobante")
+
+    factura = dict(factura)
+    if "_id" in factura:
+        factura["_id"] = str(factura["_id"])
+    factura.setdefault("valida_fiscal", False)
+    factura.setdefault("leyenda", LEYENDA_NO_FISCAL)
     return factura

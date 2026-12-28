@@ -60,6 +60,7 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn-whatsapp btn-sm px-2"
+                data-producto={producto.codigo}
                 aria-label={`Consultar por WhatsApp: ${producto.nombre}`}
               >
                 <IconoWhatsApp className="h-4 w-4" /> Consultar

@@ -12,3 +12,4 @@ reportlab
 pandas
 openpyxl
 pillow
+google-auth

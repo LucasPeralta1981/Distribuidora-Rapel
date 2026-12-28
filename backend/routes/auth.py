@@ -205,16 +205,19 @@ def login(data: dict):
             detail="Credenciales inválidas"
         )
 
-    token = create_token(email)
+    return respuesta_sesion(usuario)
 
+
+def respuesta_sesion(usuario):
+    """Respuesta de inicio de sesión común (contraseña o Google)."""
     return {
 
-        "token": token,
+        "token": create_token(usuario["email"]),
 
         "usuario": {
 
             "nombre":
-            usuario["nombre"],
+            usuario.get("nombre", ""),
 
             "email":
             usuario["email"],
@@ -230,4 +233,3 @@ def login(data: dict):
             )
         }
     }
-    

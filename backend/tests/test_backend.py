@@ -618,8 +618,11 @@ class ValidationAndStockTests(unittest.TestCase):
         self.assertEqual(saved["items"][0]["precio"], 100.0)
         self.assertEqual(saved["items"][0]["nombre"], "Producto real")
         self.assertEqual(saved["subtotal"], 200.0)
-        self.assertEqual(saved["iva"], 42.0)
-        self.assertEqual(result["total"], 242.0)
+        # Precios con IVA incluido: el total es el precio tal cual (sin +21%).
+        self.assertEqual(saved["iva"], 34.71)
+        self.assertEqual(saved["neto_gravado"], 165.29)
+        self.assertTrue(saved["iva_incluido"])
+        self.assertEqual(result["total"], 200.0)
         self.assertEqual(result["costo_envio"], 0.0)
         database.carritos.delete_one.assert_called_once()
 
@@ -650,8 +653,8 @@ class ValidationAndStockTests(unittest.TestCase):
         self.assertEqual(pedido["tipo_entrega"], "ENVIO")
         self.assertEqual(pedido["direccion_envio"], "Calle 123, Tandil")
         self.assertEqual(pedido["costo_envio"], 750.0)
-        self.assertEqual(pedido["total"], 992.0)
-        self.assertEqual(resultado["total"], 992.0)
+        self.assertEqual(pedido["total"], 950.0)
+        self.assertEqual(resultado["total"], 950.0)
         self.assertEqual(resultado["costo_envio"], 750.0)
 
     def test_checkout_rejects_delivery_until_shipping_fee_is_set(self):

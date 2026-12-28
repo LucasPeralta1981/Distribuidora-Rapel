@@ -2,6 +2,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { banderaActiva } from "../lib/etapa1.mjs";
+
+// La sección de actividad aparece solo si el registro está activado.
+const ACTIVIDAD = banderaActiva(process.env.NEXT_PUBLIC_REGISTRO_ACTIVIDAD);
 
 const SECCIONES = [
   ["/admin/dashboard", "Resumen"],
@@ -11,6 +15,7 @@ const SECCIONES = [
   ["/admin/cargar-producto", "Cargar o importar"],
   ["/admin/ofertas", "Ofertas del inicio"],
   ["/admin/configuracion", "WhatsApp y videos"],
+  ...(ACTIVIDAD ? [["/admin/actividad", "Actividad"]] : []),
 ];
 
 export default function AdminNav() {

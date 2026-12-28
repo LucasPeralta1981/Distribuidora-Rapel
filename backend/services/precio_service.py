@@ -4,6 +4,22 @@ from fastapi import HTTPException
 
 
 CENTAVOS = Decimal("0.01")
+ALICUOTA_IVA = Decimal("0.21")
+
+
+def desglosar_iva_incluido(total_con_iva, alicuota=ALICUOTA_IVA):
+    """Separa un importe que YA incluye IVA en (neto gravado, IVA contenido).
+
+    No suma impuestos: neto = total / (1 + alícuota) e IVA = total - neto,
+    de modo que neto + IVA es exactamente el importe recibido.
+    """
+    total = Decimal(str(total_con_iva)).quantize(CENTAVOS, rounding=ROUND_HALF_UP)
+    if total <= 0:
+        return Decimal("0.00"), Decimal("0.00")
+    neto = (total / (Decimal("1") + Decimal(str(alicuota)))).quantize(
+        CENTAVOS, rounding=ROUND_HALF_UP
+    )
+    return neto, total - neto
 
 
 def es_cliente_mayorista(usuario):

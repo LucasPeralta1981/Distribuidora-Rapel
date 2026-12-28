@@ -26,7 +26,7 @@ from services.security_service import (
     verificar_propietario_o_admin
 )
 from services.pedido_service import devolver_stock_pedido
-from services.precio_service import precio_para_usuario
+from services.precio_service import precio_para_usuario, desglosar_iva_incluido
 
 router = APIRouter(
     prefix="/pedidos",
@@ -227,10 +227,9 @@ def crear_desde_carrito(
         )
 
     neto = subtotal_decimal - descuento_decimal
-    iva_decimal = (neto * Decimal("0.21")).quantize(
-        centavos,
-        rounding=ROUND_HALF_UP
-    )
+    # Los precios de catálogo YA incluyen IVA: no se suma nada al total.
+    # Solo se informa el IVA contenido (total / 1,21) como desglose.
+    neto_gravado_decimal, iva_decimal = desglosar_iva_incluido(neto)
     envio_decimal = Decimal("0.00")
     direccion_envio = None
     if data.tipo_entrega == "ENVIO":
@@ -253,7 +252,7 @@ def crear_desde_carrito(
         if not envio_decimal.is_finite() or envio_decimal < 0:
             raise HTTPException(status_code=503, detail="La tarifa de envío no es válida.")
 
-    total_decimal = neto + iva_decimal + envio_decimal
+    total_decimal = neto + envio_decimal
 
     claim = db.carritos.update_one(
         {
@@ -313,6 +312,11 @@ def crear_desde_carrito(
 
         "iva":
         iva,
+
+        # IVA contenido en los precios (no se suma al total).
+        "iva_incluido": True,
+
+        "neto_gravado": float(neto_gravado_decimal),
 
         "costo_envio": costo_envio,
 

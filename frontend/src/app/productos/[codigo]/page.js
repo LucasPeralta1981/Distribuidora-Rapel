@@ -10,6 +10,7 @@ import { disponible, etiquetaStock, maximoPedido, esAPedido, esSoloConsulta } fr
 import { marcaVisible } from "../../../lib/catalogo.mjs";
 import { useConfiguracionPublica } from "../../../lib/configuracion";
 import { formatearPrecio } from "../../../lib/tienda.mjs";
+import { registrarActividad } from "../../../lib/actividad";
 import LogoMarca from "../../../components/LogoMarca";
 import { IconoCarrito, IconoWhatsApp } from "../../../components/Iconos";
 
@@ -113,6 +114,7 @@ export default function ProductoDetalle() {
       }
 
       setMensaje(datos.mensaje || "Producto agregado al carrito.");
+      registrarActividad("agregar_carrito", { producto: producto.codigo });
 
     } catch (err) {
       console.error(err);

@@ -558,7 +558,7 @@ export default function PedidoDetallePage() {
 
             <div className="flex justify-between">
               <span className="text-gray-600">
-                IVA
+                {pedido.iva_incluido ? "IVA incluido (21%)" : "IVA"}
               </span>
 
               <span className="font-semibold">

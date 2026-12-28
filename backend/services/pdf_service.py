@@ -73,6 +73,13 @@ def generar_factura_pdf(
     )
 
     elementos.append(
+        Paragraph(
+            "COMPROBANTE NO VÁLIDO COMO FACTURA",
+            estilos["Heading3"]
+        )
+    )
+
+    elementos.append(
         Spacer(
             1,
             15
@@ -227,7 +234,11 @@ def generar_factura_pdf(
     elementos.append(
 
         Paragraph(
-            f"IVA: $ {pedido['iva']}",
+            (
+                f"IVA incluido (21%): $ {pedido['iva']}"
+                if pedido.get("iva_incluido")
+                else f"IVA: $ {pedido['iva']}"
+            ),
             estilos["Normal"]
         )
     )

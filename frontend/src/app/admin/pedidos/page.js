@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { rutaFacturaPedido } from "../../../lib/etapa1.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -371,6 +372,15 @@ export default function AdminPedidosPage() {
                         >
                           Nota de pedido
                         </a>
+                        {pedido.estado !== "CANCELADO" && (
+                          <a
+                            href={rutaFacturaPedido(pedido._id)}
+                            title="Comprobante con el formato del presupuesto (no válido como factura hasta integrar ARCA)"
+                            className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
+                          >
+                            Factura
+                          </a>
+                        )}
                         <a
                           href={`/pedidos/${encodeURIComponent(pedido._id)}`}
                           className="inline-block text-slate-700 font-medium border border-slate-400 px-2 py-1 rounded hover:bg-slate-50 transition"

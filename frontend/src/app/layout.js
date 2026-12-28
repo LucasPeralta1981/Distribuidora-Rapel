@@ -3,6 +3,7 @@ import "./globals.css";
 import Encabezado from "../components/Encabezado";
 import PiePagina from "../components/PiePagina";
 import WhatsAppFlotante from "../components/WhatsAppFlotante";
+import RegistroActividad from "../components/RegistroActividad";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -39,6 +40,7 @@ export default function RootLayout({ children }) {
         <div className="flex-1">{children}</div>
         <PiePagina />
         <WhatsAppFlotante />
+        <RegistroActividad />
       </body>
     </html>
   );

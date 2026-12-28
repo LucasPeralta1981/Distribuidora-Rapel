@@ -15,8 +15,14 @@ def verify_password(
     password,
     hashed
 ):
+    # Las cuentas creadas con Google no tienen contraseña: nunca validan.
+    if not isinstance(password, str) or not isinstance(hashed, str) or not hashed:
+        return False
 
-    return bcrypt.checkpw(
-        password.encode("utf-8"),
-        hashed.encode("utf-8")
-    )
+    try:
+        return bcrypt.checkpw(
+            password.encode("utf-8"),
+            hashed.encode("utf-8")
+        )
+    except ValueError:
+        return False

@@ -4,6 +4,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authFetch } from "../../lib/api";
 import { avisarCambioDeSesion } from "../../lib/sesion";
+import BotonGoogle from "../../components/BotonGoogle";
+import { banderaActiva } from "../../lib/etapa1.mjs";
+
+// El enlace "Olvidé mi contraseña" aparece solo cuando el envío de emails está listo.
+const RECUPERACION_HABILITADA = banderaActiva(process.env.NEXT_PUBLIC_RECUPERACION_PASSWORD);
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -21,6 +26,39 @@ export default function LoginPage() {
   const [adminInicial, setAdminInicial] = useState({ nombre: "", email: "", telefono: "", password: "", token: "" });
   const [guardandoAdmin, setGuardandoAdmin] = useState(false);
   const router = useRouter();
+
+  const guardarSesion = (data) => {
+    const token = data?.token;
+    const usuario = data?.usuario;
+
+    if (!token || !usuario?.email) {
+      throw new Error("El servidor no devolvió una sesión válida. Intentá nuevamente.");
+    }
+
+    const rol = usuario.rol || "CLIENTE";
+    localStorage.setItem("token", token);
+    localStorage.setItem("userRole", rol);
+    localStorage.setItem("userTipo", rol);
+    localStorage.setItem("userCustomerType", usuario.tipo || "B2C");
+    localStorage.setItem("userEmail", usuario.email);
+    localStorage.setItem("userName", usuario.nombre || "");
+    avisarCambioDeSesion();
+    return usuario;
+  };
+
+  // Redirigimos según el rol validado por el backend.
+  const redirigir = (usuario) => {
+    router.push((usuario.rol || "CLIENTE") === "ADMIN" ? "/admin/dashboard" : "/");
+  };
+
+  const handleGoogle = (data) => {
+    try {
+      setError("");
+      redirigir(guardarSesion(data));
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -40,21 +78,7 @@ export default function LoginPage() {
         throw new Error(data.detail || "Email o contraseña incorrectos.");
       }
 
-      const token = data.token;
-      const usuario = data.usuario;
-
-      if (!token || !usuario?.email) {
-        throw new Error("El servidor no devolvió una sesión válida. Intentá nuevamente.");
-      }
-
-      const rol = usuario.rol || "CLIENTE";
-      localStorage.setItem("token", token);
-      localStorage.setItem("userRole", rol);
-      localStorage.setItem("userTipo", rol);
-      localStorage.setItem("userCustomerType", usuario.tipo || "B2C");
-      localStorage.setItem("userEmail", usuario.email);
-      localStorage.setItem("userName", usuario.nombre);
-      avisarCambioDeSesion();
+      const usuario = guardarSesion(data);
 
       if (usuario.debe_cambiar_password) {
         setPasswordActual(password);
@@ -62,12 +86,7 @@ export default function LoginPage() {
         return;
       }
 
-      // Redirigimos según el rol validado por el backend.
-      if (rol === "ADMIN") {
-        router.push("/admin/dashboard");
-      } else {
-        router.push("/");
-      }
+      redirigir(usuario);
     } catch (err) {
       console.error("Error de login:", err);
       setError(err.message);
@@ -217,7 +236,17 @@ export default function LoginPage() {
           >
             {loading ? "Ingresando..." : "Iniciar sesión"}
           </button>
+
+          {RECUPERACION_HABILITADA && (
+            <p className="text-center text-sm">
+              <Link href="/olvide-password" className="font-medium text-[#28499a] hover:underline">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </p>
+          )}
         </form>
+
+        <BotonGoogle onSesion={handleGoogle} onError={setError} />
 
         <div className="mt-6 text-center">
           <p className="text-sm text-gray-600">
