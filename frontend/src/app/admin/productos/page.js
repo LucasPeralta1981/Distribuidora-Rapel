@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import ImagenProducto from "../../../lib/ImagenProducto";
 import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../../lib/admin";
 import { codigoVisible, marcaVisible } from "../../../lib/catalogo.mjs";
 import { FILTROS_ADMIN_VACIOS, rutaListadoAdmin, valoresFaceta } from "../../../lib/paginacion.mjs";
@@ -551,7 +552,12 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
           <Campo etiqueta="Modelo del fabricante (opcional)"><input value={datos.modelo} onChange={cambia("modelo")} className="campo text-sm" placeholder="Ej.: EBPK20011 (une el mismo artículo de distintos proveedores)" /></Campo>
           <Campo etiqueta="Stock"><input type="number" min="0" step="1" value={datos.stock} onChange={cambia("stock")} className="campo text-sm" /></Campo>
           <Campo etiqueta="Precio mayorista B2B (vacío = igual al minorista)"><input type="number" min="0" step="0.01" value={datos.precio_mayorista} onChange={cambia("precio_mayorista")} className="campo text-sm" /></Campo>
-          <div className="sm:col-span-2"><Campo etiqueta="URL de la imagen"><input value={datos.imagen} onChange={cambia("imagen")} className="campo text-sm" /></Campo></div>
+          <div className="flex items-end gap-3 sm:col-span-2">
+            <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
+              <ImagenProducto src={datos.imagen} alt={datos.nombre} sizes="64px" padding="p-1" />
+            </div>
+            <div className="min-w-0 flex-1"><Campo etiqueta="URL de la imagen (vacía = imagen R.A.P.E.L)"><input value={datos.imagen} onChange={cambia("imagen")} className="campo text-sm" /></Campo></div>
+          </div>
           <div className="sm:col-span-2"><Campo etiqueta="Descripción"><textarea rows={3} value={datos.descripcion} onChange={cambia("descripcion")} className="campo text-sm" /></Campo></div>
         </div>
 
