@@ -1,8 +1,14 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import Aviso from "../components/Aviso";
 import { API_URL } from "./api";
+import { agregarComboAlCarrito } from "./carrito";
+import { detalleItems, fechaCorta, mensajeWhatsAppOferta, opcionesPublicas, textoBotonComprar } from "./combos.mjs";
+import { useConfiguracionPublica } from "./configuracion";
+import { enlaceWhatsAppA } from "./tienda.mjs";
 
 const INTERVALO_MS = 5000;
 
@@ -29,7 +35,50 @@ async function cargarOfertas(signal) {
   }
 }
 
+// Botones de compra de una oferta: uno por opción (sólo la grasa, combo 1, combo 2...)
+// y siempre "Consultá por WhatsApp". El precio que vale es el del servidor.
+function OpcionesDeCompra({ oferta, agregando, alComprar, whatsapp }) {
+  const opciones = opcionesPublicas(oferta);
+  return (
+    <div className="mt-3 grid gap-2">
+      {opciones.map((opcion) => {
+        const ocupado = agregando === opcion.id;
+        const detalle = detalleItems(opcion.items);
+        return (
+          <div key={opcion.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
+            <p className="text-sm font-semibold leading-snug text-slate-900">{opcion.nombre}</p>
+            {detalle && <p className="mt-0.5 text-xs leading-snug text-slate-500">{detalle}</p>}
+            <button
+              type="button"
+              onClick={() => alComprar(oferta, opcion)}
+              disabled={Boolean(agregando)}
+              aria-label={`${textoBotonComprar(opcion)}: ${opcion.nombre}`}
+              className="mt-2 w-full rounded-lg bg-[#28499a] px-3 py-2.5 text-sm font-bold text-white transition hover:bg-[#1b3474] disabled:cursor-wait disabled:opacity-70"
+            >
+              {ocupado ? "Agregando…" : textoBotonComprar(opcion)}
+            </button>
+            {opcion.hasta && <p className="mt-1 text-center text-[11px] text-slate-500">Válido hasta el {fechaCorta(opcion.hasta)}</p>}
+          </div>
+        );
+      })}
+      <a
+        href={enlaceWhatsAppA(whatsapp, mensajeWhatsAppOferta(oferta))}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block rounded-lg border border-green-600 px-3 py-2 text-center text-sm font-semibold text-green-700 transition hover:bg-green-50"
+      >
+        Consultá por WhatsApp
+      </a>
+    </div>
+  );
+}
+
 export default function OfertasCarrusel() {
+  const router = useRouter();
+  const configuracion = useConfiguracionPublica();
+  const [agregando, setAgregando] = useState("");
+  const [aviso, setAviso] = useState(null);
+  const cerrarAviso = useCallback(() => setAviso(null), []);
   const [ofertas, setOfertas] = useState([]);
   const [actual, setActual] = useState(0);
   const [desbordado, setDesbordado] = useState(false);
@@ -119,6 +168,23 @@ export default function OfertasCarrusel() {
     return () => window.clearInterval(id);
   }, [actual, desbordado, pausado, irA]);
 
+  const comprar = useCallback(async (oferta, opcion) => {
+    setAgregando(opcion.id);
+    setAviso(null);
+    try {
+      const ok = await agregarComboAlCarrito(oferta.id, opcion.id, 1);
+      if (!ok) {
+        router.push("/login");
+        return;
+      }
+      setAviso({ tipo: "exito", texto: `${opcion.nombre} se agregó al carrito.`, enlace: { href: "/carrito", texto: "Ver carrito" } });
+    } catch (error) {
+      setAviso({ tipo: "error", texto: error.message || "No se pudo agregar el combo." });
+    } finally {
+      setAgregando("");
+    }
+  }, [router]);
+
   if (ofertas.length === 0) return null;
 
   return (
@@ -187,7 +253,7 @@ export default function OfertasCarrusel() {
                   data-slide
                   aria-roledescription="oferta"
                   aria-label={`${i + 1} de ${ofertas.length}`}
-                  className="flex shrink-0 basis-[86%] snap-start items-center justify-center sm:basis-[46%] lg:basis-[23.5%]"
+                  className="flex shrink-0 basis-[86%] snap-start flex-col items-stretch justify-start sm:basis-[46%] lg:basis-[23.5%]"
                 >
                   {enlaceInterno(oferta.enlace) ? (
                     <Link
@@ -198,6 +264,14 @@ export default function OfertasCarrusel() {
                     </Link>
                   ) : (
                     imagen
+                  )}
+                  {opcionesPublicas(oferta).length > 0 && (
+                    <OpcionesDeCompra
+                      oferta={oferta}
+                      agregando={agregando}
+                      alComprar={comprar}
+                      whatsapp={configuracion.whatsapp_numero}
+                    />
                   )}
                 </div>
               );
@@ -241,6 +315,7 @@ export default function OfertasCarrusel() {
           </div>
         )}
       </div>
+      <Aviso aviso={aviso} onCerrar={cerrarAviso} />
     </section>
   );
 }

@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from pydantic import BaseModel, Field
 
 from database.mongodb import db
+from services import combo_service
 from services.security_service import verificar_admin
 
 try:
@@ -166,7 +167,10 @@ def _serializar(oferta: dict, admin: bool = False) -> dict:
             "content_type": oferta.get("content_type"),
             "tamano_bytes": oferta.get("tamano_bytes"),
             "creada": creada.isoformat() if isinstance(creada, datetime) else creada,
+            "opciones": combo_service.opciones_admin(db, oferta),
         })
+    else:
+        resultado["opciones"] = combo_service.opciones_publicas(db, oferta)
     return resultado
 
 
@@ -350,6 +354,49 @@ def actualizar_oferta(
 
     db.ofertas.update_one({"_id": _id}, {"$set": actualizacion})
     actual.update(actualizacion)
+    return {"ok": True, "oferta": _serializar(actual, admin=True)}
+
+
+# ==========================================
+# ADMIN: OPCIONES DE COMPRA (combos con precio final)
+# ==========================================
+
+class ItemOpcionCompra(BaseModel):
+    codigo: str = Field(..., min_length=1, max_length=80)
+    cantidad: int = Field(1, ge=1, le=combo_service.MAXIMO_CANTIDAD_ITEM)
+
+
+class OpcionCompra(BaseModel):
+    id: Optional[str] = Field(None, max_length=40)
+    nombre: str = Field(..., max_length=200)
+    items: list[ItemOpcionCompra] = Field(default_factory=list, max_length=combo_service.MAXIMO_ITEMS)
+    precio: float
+    hasta: Optional[str] = None
+
+
+class OpcionesCompra(BaseModel):
+    opciones: list[OpcionCompra] = Field(default_factory=list, max_length=combo_service.MAXIMO_OPCIONES)
+
+
+@router.put("/{oferta_id}/opciones")
+def guardar_opciones_compra(
+    oferta_id: str,
+    datos: OpcionesCompra,
+    _: dict = Depends(verificar_admin),
+):
+    """Reemplaza las opciones de compra de la oferta (0 a 10)."""
+    _id = _object_id(oferta_id)
+    actual = db.ofertas.find_one({"_id": _id}, CAMPOS_SIN_IMAGEN)
+    if not actual:
+        raise HTTPException(status_code=404, detail="Oferta no encontrada")
+    try:
+        opciones = combo_service.normalizar_opciones(
+            db, [o.model_dump() for o in datos.opciones], actual.get("opciones")
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    db.ofertas.update_one({"_id": _id}, {"$set": {"opciones": opciones}})
+    actual["opciones"] = opciones
     return {"ok": True, "oferta": _serializar(actual, admin=True)}
 
 

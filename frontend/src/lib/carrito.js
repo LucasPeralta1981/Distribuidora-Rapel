@@ -21,3 +21,26 @@ export async function agregarProductoAlCarrito(producto, cantidad = 1) {
   avisarCambioCarrito(datos?.carrito);
   return true;
 }
+
+// Agrega una opción de compra de una oferta del día (combo) como una sola línea.
+// El precio lo pone el servidor. Devuelve false si no hay sesión.
+export async function agregarComboAlCarrito(ofertaId, opcionId, cantidad = 1) {
+  const usuario = getCurrentUser();
+  if (!usuario) return false;
+  const respuesta = await authFetch(`${API_URL}/carrito/agregar-combo`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cliente_email: usuario.email, oferta_id: ofertaId, opcion_id: opcionId, cantidad }),
+  });
+  const datos = await respuesta.json().catch(() => ({}));
+  if (respuesta.status === 401) return false;
+  if (!respuesta.ok) {
+    if (respuesta.status === 404 || respuesta.status === 405) {
+      throw new Error("La compra de combos todavía no está habilitada. Consultanos por WhatsApp.");
+    }
+    throw new Error(typeof datos.detail === "string" ? datos.detail : "No se pudo agregar el combo.");
+  }
+  registrarActividad("agregar_carrito", { producto: `combo:${opcionId}` });
+  avisarCambioCarrito();
+  return true;
+}

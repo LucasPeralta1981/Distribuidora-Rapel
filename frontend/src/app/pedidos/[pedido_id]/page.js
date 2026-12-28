@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { API_URL, authFetch } from "../../../lib/api";
 import { nombreMedio } from "../../../lib/etapa4.mjs";
 import PagoTransferencia from "../../../components/PagoTransferencia";
+import { separarItemsPedido } from "../../../lib/combos.mjs";
 
 async function obtenerPedido(pedidoId, signal) {
   const respuesta = await authFetch(
@@ -440,7 +441,35 @@ export default function PedidoDetallePage() {
 
           <div className="mt-5 space-y-4">
 
-            {(pedido.items || []).map(
+            {separarItemsPedido(pedido).combos.map((combo, indice) => (
+              <div key={`combo-${indice}`} className="rounded-xl border border-[#28499a]/30 bg-blue-50/40 p-5">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#28499a]">
+                      Oferta del día{combo.oferta_titulo ? ` · ${combo.oferta_titulo}` : ""}
+                    </p>
+                    <h3 className="mt-1 text-lg font-bold">{combo.nombre}</h3>
+                    <ul className="mt-2 space-y-0.5 text-sm text-gray-600">
+                      {(combo.items || []).map((componente) => (
+                        <li key={componente.codigo}>
+                          {componente.cantidad * (combo.cantidad || 1)} x {componente.nombre}{" "}
+                          <span className="text-xs text-gray-400">(código {componente.codigo})</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-sm text-gray-600">Precio del combo: ${formatearPrecio(combo.precio)}</p>
+                  </div>
+                  <div className="sm:text-right">
+                    <p className="text-sm text-gray-500">Cantidad</p>
+                    <p className="text-lg font-semibold">{combo.cantidad}</p>
+                    <p className="mt-2 text-sm text-gray-500">Subtotal</p>
+                    <p className="text-xl font-bold">${formatearPrecio(combo.subtotal)}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {separarItemsPedido(pedido).sueltos.map(
               (item, indice) => (
 
                 <div

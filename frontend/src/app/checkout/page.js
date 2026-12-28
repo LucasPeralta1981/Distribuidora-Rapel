@@ -8,6 +8,7 @@ import { codigoError, medioInicial, nombreMedio, textoError } from "../../lib/et
 import PagoTransferencia from "../../components/PagoTransferencia";
 import { avisarCambioCarrito } from "../../lib/contadorCarrito";
 import { armarDireccionEnvio, datosCheckoutDesdePerfil, direccionCompleta } from "../../lib/autocompletar.mjs";
+import { detalleItems, esCombo } from "../../lib/combos.mjs";
 
 // Si el backend todavía no tiene la Etapa 4, se ofrece lo de siempre.
 const METODOS_LEGADOS = [
@@ -546,9 +547,21 @@ export default function CheckoutPage() {
                         {item.nombre}
                       </p>
 
-                      <p className="text-sm text-gray-500">
-                        Código: {item.codigo}
-                      </p>
+                      {esCombo(item) ? (
+                        <>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#28499a]">Oferta del día · combo</p>
+                          {detalleItems(item.componentes) && (
+                            <p className="text-sm text-gray-500">{detalleItems(item.componentes)}</p>
+                          )}
+                          {item.no_disponible && (
+                            <p role="alert" className="text-sm font-medium text-red-700">{item.mensaje}</p>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-sm text-gray-500">
+                          Código: {item.codigo}
+                        </p>
+                      )}
 
                       <p className="text-sm text-gray-500">
                         Cantidad: {item.cantidad}

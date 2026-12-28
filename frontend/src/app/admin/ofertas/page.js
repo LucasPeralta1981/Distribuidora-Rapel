@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BuscadorProducto } from "../../../components/BuscadoresAdmin";
+import OpcionesCompraAdmin from "../../../components/OpcionesCompraAdmin";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const MAXIMO_BYTES = 4 * 1024 * 1024;
@@ -252,7 +253,7 @@ export default function AdminOfertasPage() {
           <div>
             <h1 className="text-2xl font-bold text-[#28499a] sm:text-3xl">Ofertas del inicio</h1>
             <p className="mt-1 text-sm text-slate-600">
-              Placas de ofertas del día o de temporada, como tus estados de WhatsApp. Se muestran arriba de todo en el inicio.
+              Placas de ofertas del día o de temporada, como tus estados de WhatsApp. Se muestran arriba de todo en el inicio. En cada placa podés cargar “Opciones de compra” (producto solo o combos) para que aparezca el botón Comprar.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -368,6 +369,13 @@ export default function AdminOfertasPage() {
                         <input type="date" value={edicion.hasta} onChange={(e) => cambiarEdicion(oferta, "hasta", e.target.value)} className={campo + " mt-1"} />
                       </label>
                     </div>
+                    <OpcionesCompraAdmin
+                      key={oferta.id}
+                      oferta={oferta}
+                      solicitud={solicitud}
+                      deshabilitado={ocupado}
+                      alGuardar={(nuevas) => setOfertas((previas) => previas.map((o) => (o.id === oferta.id ? { ...o, opciones: nuevas } : o)))}
+                    />
                     <div className="flex flex-wrap gap-2">
                       {ediciones[oferta.id] && (
                         <button type="button" disabled={ocupado} onClick={() => guardarEdicion(oferta)} className="rounded-lg bg-[#28499a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1b3474] disabled:bg-gray-400">

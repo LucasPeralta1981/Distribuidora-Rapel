@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import { enlaceWhatsApp, mensajeCarrito } from "../../lib/whatsapp";
 import { avisarCambioCarrito } from "../../lib/contadorCarrito";
+import { esCombo } from "../../lib/combos.mjs";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -302,6 +303,7 @@ export default function CarritoPage() {
   }
 
   const items = carrito?.items || [];
+  const hayNoDisponibles = items.some((item) => item.no_disponible);
 
   // ==========================================
   // PANTALLA
@@ -389,6 +391,33 @@ export default function CarritoPage() {
 
                     {/* PRODUCTO */}
 
+                    {esCombo(item) ? (
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold uppercase tracking-wide text-[#28499a]">
+                          Oferta del día{item.oferta_titulo ? ` · ${item.oferta_titulo}` : ""}
+                        </p>
+                        <h2 className="mt-1 text-xl font-semibold">{item.nombre}</h2>
+                        {Array.isArray(item.componentes) && item.componentes.length > 0 && (
+                          <ul className="mt-2 space-y-0.5 text-sm text-gray-600">
+                            {item.componentes.map((componente) => (
+                              <li key={componente.codigo}>
+                                {componente.cantidad} x {componente.nombre}{" "}
+                                <span className="text-xs text-gray-400">({componente.codigo})</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {item.no_disponible ? (
+                          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-2 text-sm font-medium text-red-700">
+                            {item.mensaje || "Esta opción ya no está disponible. Quitala del carrito."}
+                          </p>
+                        ) : (
+                          <p className="mt-2 text-gray-600">
+                            Precio del combo: ${Number(item.precio).toLocaleString("es-AR")}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
                     <div>
 
                       <p className="text-sm text-gray-500">
@@ -413,6 +442,7 @@ export default function CarritoPage() {
                       </p>
 
                     </div>
+                    )}
 
                     {/* SUBTOTAL */}
 
@@ -456,6 +486,7 @@ export default function CarritoPage() {
                         }
                         disabled={
                           procesando ||
+                          item.no_disponible ||
                           item.cantidad <= 1
                         }
                         className="h-9 w-9 rounded-lg border font-bold hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -474,7 +505,7 @@ export default function CarritoPage() {
                             item.cantidad + 1
                           )
                         }
-                        disabled={procesando}
+                        disabled={procesando || item.no_disponible}
                         className="h-9 w-9 rounded-lg border font-bold hover:bg-gray-100 disabled:opacity-40"
                       >
                         +
@@ -566,7 +597,7 @@ export default function CarritoPage() {
                 <button
                   type="button"
                   onClick={() => router.push("/checkout")}
-                  disabled={procesando || items.length === 0}
+                  disabled={procesando || items.length === 0 || hayNoDisponibles}
                   className="mt-6 w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-600"
                 >
                   Continuar compra
@@ -581,6 +612,12 @@ export default function CarritoPage() {
                   >
                     Enviar pedido por WhatsApp
                   </a>
+                )}
+
+                {hayNoDisponibles && (
+                  <p role="alert" className="mt-3 text-center text-sm font-medium text-red-700">
+                    Quitá del carrito las ofertas que ya no están disponibles para continuar.
+                  </p>
                 )}
 
                 <p className="mt-3 text-center text-sm text-gray-500">

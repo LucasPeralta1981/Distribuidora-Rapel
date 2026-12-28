@@ -24,6 +24,7 @@ from services.security_service import (
 from decimal import Decimal
 
 from services.precio_service import precio_para_usuario
+from services import combo_service
 from services.descuento_service import calcular_linea, descuentos_vigentes
 
 
@@ -40,6 +41,34 @@ router = APIRouter(
 class ActualizarCantidad(BaseModel):
 
     cantidad: int = Field(gt=0)
+
+
+class AgregarCombo(BaseModel):
+
+    cliente_email: str
+
+    oferta_id: str = Field(min_length=1, max_length=40)
+
+    opcion_id: str = Field(min_length=1, max_length=40)
+
+    cantidad: int = Field(default=1, gt=0, le=combo_service.MAXIMO_CANTIDAD_COMBO)
+
+
+def _resolver_combo_o_409(codigo: str = None, oferta_id: str = None, opcion_id: str = None) -> dict:
+    try:
+        if codigo is not None:
+            return combo_service.resolver_codigo(db, codigo)
+        return combo_service.resolver(db, oferta_id, opcion_id)
+    except combo_service.ComboNoDisponible as error:
+        raise HTTPException(status_code=409, detail=error.mensaje)
+
+
+def _total_items(items) -> float:
+    return round(sum(
+        float(item.get("subtotal", 0) or 0)
+        for item in items
+        if not item.get("no_disponible")
+    ), 2)
 
 
 # ==========================================
@@ -73,6 +102,20 @@ def ver_carrito(
     descuento_especial = Decimal("0.00")
     for item in carrito.get("items", []):
         item_actualizado = dict(item)
+        if combo_service.es_combo(item):
+            # Combo de una oferta: precio y productos siempre desde la oferta guardada.
+            cantidad = item.get("cantidad", 0)
+            try:
+                resuelto = combo_service.resolver_codigo(db, item.get("codigo"))
+                if not isinstance(cantidad, int) or cantidad <= 0:
+                    raise combo_service.ComboNoDisponible("La cantidad del combo no es válida.")
+                item_actualizado = combo_service.linea_carrito(resuelto, cantidad)
+            except combo_service.ComboNoDisponible as error:
+                item_actualizado["no_disponible"] = True
+                item_actualizado["mensaje"] = error.mensaje
+                item_actualizado["subtotal"] = 0
+            items_actualizados.append(item_actualizado)
+            continue
         producto = db.productos.find_one({"codigo": item.get("codigo")})
         cantidad = item.get("cantidad", 0)
         if producto and isinstance(cantidad, int) and cantidad > 0:
@@ -88,9 +131,7 @@ def ver_carrito(
         items_actualizados.append(item_actualizado)
 
     carrito["items"] = items_actualizados
-    carrito["total"] = round(
-        sum(float(item.get("subtotal", 0)) for item in items_actualizados), 2
-    )
+    carrito["total"] = _total_items(items_actualizados)
     if descuento_especial > 0:
         # Informativo: el pedido lo vuelve a calcular con el catálogo vigente.
         carrito["descuento_especial"] = float(descuento_especial)
@@ -220,7 +261,7 @@ def agregar_producto(
     for item in items:
 
         if (
-            item["codigo"]
+            item.get("codigo")
             ==
             data.codigo_producto
         ):
@@ -275,10 +316,7 @@ def agregar_producto(
             }
         )
 
-    total = sum(
-        item["subtotal"]
-        for item in items
-    )
+    total = _total_items(items)
 
     db.carritos.update_one(
         {
@@ -304,6 +342,58 @@ def agregar_producto(
         "mensaje":
         "Carrito actualizado"
     }
+
+
+# ==========================================
+# AGREGAR OPCIÓN DE COMPRA DE UNA OFERTA (COMBO)
+# ==========================================
+
+@router.post("/agregar-combo")
+def agregar_combo(
+    data: AgregarCombo,
+    usuario: dict = Depends(obtener_usuario_actual)
+):
+    """Agrega un combo de "Ofertas del día" como una sola línea, al precio de la oferta.
+
+    Los productos del combo pueden ser "sólo consulta": el administrador los
+    eligió para la oferta. Sueltos siguen sin poder agregarse.
+    """
+    verificar_propietario_o_admin(data.cliente_email, usuario)
+
+    resuelto = _resolver_combo_o_409(oferta_id=data.oferta_id, opcion_id=data.opcion_id)
+
+    carrito = db.carritos.find_one({"cliente_email": data.cliente_email})
+    items = list((carrito or {}).get("items", []))
+
+    cantidad = data.cantidad
+    posicion = None
+    for indice, item in enumerate(items):
+        if item.get("codigo") == resuelto["codigo"]:
+            posicion = indice
+            cantidad += int(item.get("cantidad", 0) or 0)
+            break
+
+    if cantidad > combo_service.MAXIMO_CANTIDAD_COMBO:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Podés llevar hasta {combo_service.MAXIMO_CANTIDAD_COMBO} unidades de este combo."
+        )
+    if not combo_service.hay_stock(resuelto, cantidad):
+        raise HTTPException(status_code=400, detail="Stock insuficiente para este combo")
+
+    linea = combo_service.linea_carrito(resuelto, cantidad)
+    if posicion is None:
+        items.append(linea)
+    else:
+        items[posicion] = linea
+
+    total = _total_items(items)
+    if carrito:
+        db.carritos.update_one({"_id": carrito["_id"]}, {"$set": {"items": items, "total": total}})
+    else:
+        db.carritos.insert_one({"cliente_email": data.cliente_email, "items": items, "total": total})
+
+    return {"ok": True, "mensaje": "Combo agregado", "item": linea}
 
 
 # ==========================================
@@ -349,6 +439,9 @@ def actualizar_cantidad(
             status_code=404,
             detail="Carrito no encontrado"
         )
+
+    if combo_service.es_codigo_combo(codigo):
+        return _actualizar_cantidad_combo(carrito, codigo, data.cantidad)
 
     # --------------------------------------
     # BUSCAR PRODUCTO
@@ -437,10 +530,7 @@ def actualizar_cantidad(
     # RECALCULAR TOTAL
     # --------------------------------------
 
-    total = sum(
-        item.get("subtotal", 0)
-        for item in items
-    )
+    total = _total_items(items)
 
     # --------------------------------------
     # GUARDAR CARRITO
@@ -481,6 +571,28 @@ def actualizar_cantidad(
     }
 
 
+def _actualizar_cantidad_combo(carrito: dict, codigo: str, cantidad: int):
+    items = carrito.get("items", [])
+    posicion = next((i for i, item in enumerate(items) if item.get("codigo") == codigo), None)
+    if posicion is None:
+        raise HTTPException(status_code=404, detail="Producto no encontrado en el carrito")
+    if cantidad > combo_service.MAXIMO_CANTIDAD_COMBO:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Podés llevar hasta {combo_service.MAXIMO_CANTIDAD_COMBO} unidades de este combo."
+        )
+    resuelto = _resolver_combo_o_409(codigo=codigo)
+    if not combo_service.hay_stock(resuelto, cantidad):
+        raise HTTPException(status_code=400, detail="Stock insuficiente para este combo")
+    items[posicion] = combo_service.linea_carrito(resuelto, cantidad)
+    total = _total_items(items)
+    db.carritos.update_one({"_id": carrito["_id"]}, {"$set": {"items": items, "total": total}})
+    carrito["items"] = items
+    carrito["total"] = total
+    carrito["_id"] = str(carrito["_id"])
+    return {"ok": True, "mensaje": "Cantidad actualizada", "carrito": carrito}
+
+
 # ==========================================
 # ELIMINAR ITEM
 # ==========================================
@@ -519,7 +631,7 @@ def eliminar_item(
         []
     ):
 
-        if item["codigo"] != codigo:
+        if item.get("codigo") != codigo:
 
             nuevos_items.append(
                 item
@@ -539,10 +651,7 @@ def eliminar_item(
             )
         )
 
-    total = sum(
-        item["subtotal"]
-        for item in nuevos_items
-    )
+    total = _total_items(nuevos_items)
 
     db.carritos.update_one(
         {

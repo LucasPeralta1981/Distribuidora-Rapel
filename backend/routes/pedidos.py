@@ -28,7 +28,7 @@ from services.security_service import (
 from services.pedido_service import devolver_stock_pedido
 from services.precio_service import precio_para_usuario, desglosar_iva_incluido
 from services.descuento_service import calcular_linea, descuentos_vigentes
-from services import medios_pago_service, seguridad_service
+from services import combo_service, medios_pago_service, seguridad_service
 from services.seguridad_service import CHECKOUT_POR_USUARIO
 
 MEDIOS_LEGADOS = {"EFECTIVO": "EFECTIVO", "MERCADOPAGO": "MERCADOPAGO", "MERCADO_PAGO": "MERCADOPAGO",
@@ -219,6 +219,7 @@ def crear_desde_carrito(
     descuentos = descuentos_vigentes(db, cliente_email)
     descuento_especial_decimal = Decimal("0.00")
     detalle_descuentos = []
+    combos_pedido = []
 
     # Tomar precio y descripción del catálogo vigente, nunca del carrito.
     for item_carrito in carrito["items"]:
@@ -228,6 +229,22 @@ def crear_desde_carrito(
                 status_code=400,
                 detail="El carrito contiene una cantidad inválida"
             )
+
+        if combo_service.es_combo(item_carrito):
+            # Opción de compra de una oferta: precio fijo de la oferta guardada.
+            # Sus productos pueden ser "sólo consulta" (los eligió el admin).
+            # No se le suman descuentos especiales: ya es precio final.
+            try:
+                resuelto = combo_service.resolver_codigo(db, item_carrito.get("codigo"))
+            except combo_service.ComboNoDisponible as error:
+                raise HTTPException(status_code=409, detail=error.mensaje)
+            if cantidad > combo_service.MAXIMO_CANTIDAD_COMBO:
+                raise HTTPException(status_code=400, detail="El carrito contiene una cantidad inválida")
+            renglones, resumen = combo_service.renglones_pedido(resuelto, cantidad, len(combos_pedido))
+            items_pedido.extend(renglones)
+            combos_pedido.append(resumen)
+            subtotal_decimal += Decimal(str(resumen["subtotal"])).quantize(centavos)
+            continue
 
         producto = db.productos.find_one({
             "codigo": item_carrito.get("codigo"),
@@ -420,6 +437,9 @@ def crear_desde_carrito(
         "estado_pago":
         "PENDIENTE"
     }
+
+    if combos_pedido:
+        pedido["combos"] = combos_pedido
 
     if descuento_especial_decimal > 0:
         pedido["descuento_cupon"] = float(descuento_cupon_decimal)

@@ -1,6 +1,7 @@
 import { disponible, esSoloConsulta } from "./stock";
 import { codigoVisible } from "./catalogo.mjs";
 import { enlaceWhatsAppA, formatearPrecio, WHATSAPP_POR_DEFECTO } from "./tienda.mjs";
+import { lineaWhatsAppItem } from "./combos.mjs";
 
 // Pedidos por WhatsApp de R.A.P.E.L. El número lo define el administrador
 // (GET /configuracion/publica); NEXT_PUBLIC_WHATSAPP_NUMBER queda como respaldo.
@@ -29,9 +30,8 @@ export function mensajeProducto(producto, cantidad = 1) {
 export function mensajeCarrito(items = [], total = 0) {
   const lineas = ["Hola, quiero hacer este pedido:"];
   for (const item of items) {
-    lineas.push(
-      `• ${item.cantidad} x ${item.nombre} (código ${item.codigo}): ${formatearPrecio(item.subtotal)}`
-    );
+    if (item?.no_disponible) continue;
+    lineas.push(lineaWhatsAppItem(item));
   }
   lineas.push(`Total: ${formatearPrecio(total)}`);
   return lineas.join("\n");
