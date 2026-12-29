@@ -1,0 +1,12 @@
+# Lo que NO se sube a Cloud Build con `gcloud run deploy --source .`
+.gcloudignore
+.git
+node_modules/
+.next/
+out/
+coverage/
+.vercel/
+.netlify/
+.env
+.env.*
+!.env.example

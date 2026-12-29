@@ -113,14 +113,17 @@ frontend_origin = os.getenv(
     "http://localhost:3000"
 ).rstrip("/")
 
-cors_origins = [
-    origin.strip()
-    for origin in os.getenv(
-        "CORS_ALLOWED_ORIGINS",
-        f"{frontend_origin},http://localhost:3000,http://localhost:5173"
-    ).split(",")
-    if origin.strip()
-]
+# Orígenes permitidos: los de CORS_ALLOWED_ORIGINS (separados por coma) o, si
+# no está, los locales; FRONTEND_PUBLIC_URL siempre se suma. Así el sitio en
+# Cloud Run (rapel-web) y el de Netlify pueden convivir durante la mudanza.
+cors_origins = []
+for origin in [frontend_origin] + os.getenv(
+    "CORS_ALLOWED_ORIGINS",
+    "http://localhost:3000,http://localhost:5173"
+).split(","):
+    origin = origin.strip().rstrip("/")
+    if origin and origin not in cors_origins:
+        cors_origins.append(origin)
 
 # Auditoría de cambios de administración (va por dentro de CORS).
 app.add_middleware(AuditoriaMiddleware)

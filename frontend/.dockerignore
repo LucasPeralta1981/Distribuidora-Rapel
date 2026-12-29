@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+coverage
+.vercel
+.netlify
+.env
+.env.*
+!.env.example
+npm-debug.log*
+Dockerfile
+.dockerignore
+cloudbuild.yaml
+netlify.toml
+*.md
+.git
