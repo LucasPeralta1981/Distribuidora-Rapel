@@ -14,6 +14,7 @@ import {
   textoEstadoPedido,
 } from "../../../lib/pedidosAdmin.mjs";
 import { leerMarcasLocales, rutaPedirAProveedor, tienePedidoAProveedor } from "../../../lib/pedidoProveedor.mjs";
+import { AvisoArca, BotonFacturaArca, leerEstadoArca } from "../../../components/FacturaArca";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -25,7 +26,24 @@ export default function AdminPedidosPage() {
   const [pedidoEnProceso, setPedidoEnProceso] = useState("");
   const [seccion, setSeccion] = useState("pedidos");
   const [marcasProveedor, setMarcasProveedor] = useState({});
+  const [estadoArca, setEstadoArca] = useState(null);
   const router = useRouter();
+
+  // Factura electrónica ARCA: sin certificado configurado queda apagada.
+  useEffect(() => {
+    let vigente = true;
+    leerEstadoArca().then((estado) => { if (vigente) setEstadoArca(estado); });
+    return () => { vigente = false; };
+  }, []);
+
+  const alEmitirFactura = (resultado) => {
+    const factura = resultado?.factura || {};
+    const texto = resultado?.ya_emitida
+      ? `El pedido ya tenía la Factura ${factura.letra} ${factura.numero_fiscal}.`
+      : `Factura ${factura.letra} ${factura.numero_fiscal} emitida · CAE ${factura.cae}${resultado?.recuperada ? " (recuperada de ARCA)" : ""}.`;
+    setMensaje({ tipo: "exito", texto });
+    cargarPedidos(filtro);
+  };
 
   // Pedidos a los que ya se les armó la nota al proveedor sin el backend nuevo.
   useEffect(() => {
@@ -219,6 +237,7 @@ export default function AdminPedidosPage() {
         {seccion === "envios" && <PanelEnvios />}
 
         {seccion === "pedidos" && <>
+        <AvisoArca estado={estadoArca} />
         {/* Filtros de Estado */}
         <div className="bg-white p-4 rounded-lg shadow mb-6">
           <h2 className="text-lg font-semibold text-gray-700 mb-3">Filtrar por estado</h2>
@@ -386,12 +405,18 @@ export default function AdminPedidosPage() {
                         {pedido.estado !== "CANCELADO" && (
                           <a
                             href={rutaFacturaPedido(pedido._id)}
-                            title="Factura del pedido (formato presupuesto, no válida como factura fiscal hasta integrar ARCA). Desde ahí se imprime o se guarda en PDF."
+                            title="Comprobante interno del pedido (formato presupuesto, no válido como factura fiscal; la factura con CAE es el botón Factura ARCA). Desde ahí se imprime o se guarda en PDF."
                             className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
                           >
                             Factura
                           </a>
                         )}
+                        <BotonFacturaArca
+                          pedido={pedido}
+                          estado={estadoArca}
+                          alEmitir={alEmitirFactura}
+                          alError={(texto) => setMensaje({ tipo: "error", texto })}
+                        />
                         <a
                           href={`/pedidos/${encodeURIComponent(pedido._id)}`}
                           className="inline-block text-slate-700 font-medium border border-slate-400 px-2 py-1 rounded hover:bg-slate-50 transition"

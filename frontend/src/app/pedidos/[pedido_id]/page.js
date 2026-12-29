@@ -7,6 +7,7 @@ import { API_URL, authFetch } from "../../../lib/api";
 import { nombreMedio } from "../../../lib/etapa4.mjs";
 import PagoTransferencia from "../../../components/PagoTransferencia";
 import { separarItemsPedido } from "../../../lib/combos.mjs";
+import { fechaArca } from "../../../lib/facturaArca.mjs";
 
 async function obtenerPedido(pedidoId, signal) {
   const respuesta = await authFetch(
@@ -721,12 +722,17 @@ export default function PedidoDetallePage() {
 
                 <div>
                   <p className="text-sm text-gray-500">
-                    Número de factura
+                    {factura.cae ? "Factura electrónica" : "Número de factura"}
                   </p>
 
                   <p className="mt-1 text-lg font-bold">
-                    #{factura.numero}
+                    {factura.cae ? `Factura ${factura.letra} ${factura.numero_fiscal}` : `#${factura.numero}`}
                   </p>
+                  {factura.cae && (
+                    <p className="mt-1 text-xs text-gray-600">
+                      CAE {factura.cae} · vence {fechaArca(factura.cae_vencimiento)}
+                    </p>
+                  )}
                 </div>
 
                 <div>

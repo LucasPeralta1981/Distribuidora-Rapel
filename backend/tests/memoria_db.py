@@ -184,6 +184,19 @@ class Coleccion:
             self.insert_one(nuevo)
         return SimpleNamespace(matched_count=0, modified_count=0)
 
+    def find_one_and_update(self, filtro, cambios, upsert=False, return_document=False):
+        for d in self.docs:
+            if coincide(d, filtro):
+                antes = copy.deepcopy(d)
+                self._aplicar(d, cambios)
+                return copy.deepcopy(d) if return_document else antes
+        if upsert:
+            nuevo = {k: v for k, v in filtro.items() if not k.startswith("$")}
+            self._aplicar(nuevo, cambios)
+            self.insert_one(nuevo)
+            return copy.deepcopy(nuevo) if return_document else None
+        return None
+
     def update_many(self, filtro, cambios):
         n = 0
         for d in self.docs:
