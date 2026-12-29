@@ -162,7 +162,8 @@ export default function GestionPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
         <form onSubmit={guardarGasto} className="tarjeta space-y-2 p-4" aria-label="Gasto">
-          <h2 className="font-bold text-slate-900">{editando ? "Editar gasto" : "Cargar gasto"}</h2>
+          <h2 className="font-bold text-slate-900">{editando ? "Editar gasto (planilla anterior)" : "Gastos anteriores"}</h2>
+          <p className="rounded-lg bg-sky-50 p-2 text-xs text-sky-900">Los gastos nuevos cargalos en <a href="/admin/gastos" className="font-semibold underline">Gastos</a> (categorías, IVA, comprobante y gastos fijos). Acá quedan los cargados antes; los dos se suman en la rentabilidad.</p>
           <label className="block text-sm text-slate-700">Categoría
             <select value={gasto.categoria} onChange={campo("categoria")} className="campo mt-1 w-full">
               {CATEGORIAS_GASTO.map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -1,6 +1,8 @@
 // Cuenta corriente (admin-hoy). Funciones puras: se prueban con `npm test`.
 // El servidor valida todo; acá sólo se arman textos y se chequean formularios.
 
+import { leerImporte } from "./gastos.mjs";
+
 export const MEDIOS_COBRANZA = [
   ["EFECTIVO", "Efectivo"],
   ["TRANSFERENCIA", "Transferencia"],
@@ -49,7 +51,7 @@ export function textoVencimiento(fila) {
 
 // Valida la cobranza. Devuelve { error } o { cuerpo }.
 export function cuerpoCobranza({ monto, medio, referencia = "" } = {}) {
-  const importe = Math.round(num(String(monto ?? "").replace(/\./g, "").replace(",", ".")) * 100) / 100;
+  const importe = typeof monto === "number" ? Math.round(monto * 100) / 100 : leerImporte(monto);
   if (!(importe > 0)) return { error: "Poné el importe que te pagaron." };
   if (!MEDIOS_COBRANZA.some(([c]) => c === medio)) return { error: "Elegí el medio de pago." };
   return { cuerpo: { monto: importe, medio_pago: medio, referencia: String(referencia).trim().slice(0, 120) } };
@@ -57,9 +59,9 @@ export function cuerpoCobranza({ monto, medio, referencia = "" } = {}) {
 
 // Valida la configuración (activar/pausar, límite, plazo). Devuelve { error } o { cuerpo }.
 export function cuerpoConfiguracion({ habilitada, limite, plazo, motivo = "" } = {}) {
-  const limiteN = num(String(limite ?? "").replace(/\./g, "").replace(",", "."));
+  const limiteN = typeof limite === "number" ? limite : (String(limite ?? "").trim() ? leerImporte(limite) : 0);
   const plazoN = plazo === "" || plazo == null ? PLAZO_POR_DEFECTO : Math.trunc(num(plazo));
-  if (limiteN < 0) return { error: "El límite no puede ser negativo." };
+  if (Number.isNaN(limiteN) || limiteN < 0) return { error: "El límite no es un importe válido." };
   if (habilitada && !(limiteN > 0)) return { error: "Para activar la cuenta corriente poné un límite de crédito mayor a cero." };
   if (plazoN < 0 || plazoN > 365) return { error: "El plazo va de 0 a 365 días." };
   return { cuerpo: { habilitada: Boolean(habilitada), limite_credito: Math.round(limiteN * 100) / 100, plazo_dias: plazoN, motivo: String(motivo).trim() } };

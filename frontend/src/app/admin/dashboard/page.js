@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BandejaHoy from "../../../components/BandejaHoy";
+import ResultadoMes from "../../../components/ResultadoMes";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const MUESTRA_PRODUCTOS = 20;
@@ -193,6 +194,8 @@ export default function AdminDashboard() {
           )}
         </section>
         
+        <ResultadoMes />
+
         <div className="mb-8 flex flex-wrap gap-2" aria-label="Accesos rápidos">
           <Link href="/admin/productos" className="btn btn-primario btn-sm">Editar productos y precios</Link>
           <Link href="/admin/pedidos" className="btn btn-secundario btn-sm">Ver pedidos</Link>

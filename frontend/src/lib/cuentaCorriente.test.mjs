@@ -36,6 +36,7 @@ test("cobranza", () => {
   assert.deepEqual(cuerpoCobranza({ monto: "1.500,50", medio: "EFECTIVO", referencia: " recibo 12 " }).cuerpo,
     { monto: 1500.5, medio_pago: "EFECTIVO", referencia: "recibo 12" });
   assert.ok(cuerpoCobranza({ monto: "0", medio: "EFECTIVO" }).error);
+  assert.equal(cuerpoCobranza({ monto: "1500.25", medio: "EFECTIVO" }).cuerpo.monto, 1500.25);
   assert.ok(cuerpoCobranza({ monto: "100", medio: "BITCOIN" }).error);
 });
 
