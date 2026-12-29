@@ -9,6 +9,8 @@ Qué hace:
 - Crea índices en ``productos`` para los filtros y órdenes de GET
   /productos/listado y /productos/admin/listado (rubro, marca, tipo,
   proveedor, destacados, precio, nombre, código y SKU).
+- Crea en ``pedidos`` (estado, fecha) y (estado_pago, estado) para la bandeja
+  "Hoy" del panel, y en ``clientes`` (solicitud_mayorista.estado).
 - NO cambia datos ni borra índices. Si ya hay un índice con las mismas claves
   (aunque tenga otro nombre) no hace nada con él.
 
@@ -34,6 +36,11 @@ INDICES = [
     ("productos", [("activo", 1), ("destacado", -1), ("_id", 1)], {}),
     ("productos", [("activo", 1), ("precio", 1), ("codigo", 1)], {}),
     ("productos", [("activo", 1), ("nombre", 1), ("codigo", 1)], {}),
+    # admin-hoy: bandeja "Hoy" del Resumen (GET /admin/hoy) y lista de
+    # mayoristas por aprobar. Sólo índices: no toca pedidos ni clientes.
+    ("pedidos", [("estado", 1), ("fecha", 1)], {}),
+    ("pedidos", [("estado_pago", 1), ("estado", 1)], {}),
+    ("clientes", [("solicitud_mayorista.estado", 1)], {"sparse": True}),
 ]
 
 

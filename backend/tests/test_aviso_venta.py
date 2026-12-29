@@ -86,7 +86,7 @@ class AvisoVentaServicioTests(unittest.TestCase):
         texto, html = partes["text/plain"], partes["text/html"]
         for dato in ["Juan Pérez", "comprador@test.com", "2494 123456", "Rodríguez 123, Tandil",
                      "FIL-01", "GAD-S2", "Combo taller", "$ 1.500,50", "$ 15.000,00",
-                     f"https://tienda.test/admin/pedidos?pedido={pedido_id}"]:
+                     f"https://tienda.test/admin/pedidos/{pedido_id}"]:
             self.assertIn(dato, texto)
         self.assertIn("#28499a", html)
         self.assertIn("R.A.P.E.L", html)

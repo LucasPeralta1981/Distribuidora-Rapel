@@ -129,6 +129,17 @@ for origin in [frontend_origin] + os.getenv(
 # Auditoría de cambios de administración (va por dentro de CORS).
 app.add_middleware(AuditoriaMiddleware)
 
+
+# admin-hoy: las respuestas autenticadas (panel, cuenta del cliente) no se
+# guardan en ninguna caché (navegador ni intermediarios). Evita listas viejas
+# después de crear algo, como la de reglas mayoristas en /admin/descuentos.
+@app.middleware("http")
+async def sin_cache_si_autenticado(request, call_next):
+    respuesta = await call_next(request)
+    if request.headers.get("authorization") and "cache-control" not in respuesta.headers:
+        respuesta.headers["Cache-Control"] = "no-store"
+    return respuesta
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,

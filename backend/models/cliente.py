@@ -32,4 +32,12 @@ class Cliente(BaseModel):
     saldo_cta_cte: float = 0
 
     activo: bool = True
+
+    # admin-hoy: "Tengo taller o comercio" en el registro. Queda como
+    # solicitud; el admin la aprueba desde Clientes (el registro sigue B2C).
+    solicita_mayorista: bool = False
+
+    empresa_solicitada: str = ""
+
+    cuit_solicitado: str = ""
     

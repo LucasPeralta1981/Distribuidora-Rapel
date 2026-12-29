@@ -18,6 +18,7 @@ import {
 } from "../../../lib/pedidosAdmin.mjs";
 import { leerMarcasLocales, rutaPedirAProveedor, tienePedidoAProveedor } from "../../../lib/pedidoProveedor.mjs";
 import { AvisoArca, BotonFacturaArca, leerEstadoArca } from "../../../components/FacturaArca";
+import { idCorto, rutaFichaPedido } from "../../../lib/bandejaHoy.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -31,6 +32,12 @@ export default function AdminPedidosPage() {
   const [marcasProveedor, setMarcasProveedor] = useState({});
   const [estadoArca, setEstadoArca] = useState(null);
   const router = useRouter();
+
+  // Enlaces viejos del mail de aviso (/admin/pedidos?pedido=ID): abren la ficha.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("pedido");
+    if (id) router.replace(rutaFichaPedido(id));
+  }, [router]);
 
   // Factura electrónica ARCA: sin certificado configurado queda apagada.
   useEffect(() => {
@@ -354,7 +361,8 @@ export default function AdminPedidosPage() {
                   {pedidos.map((pedido) => (
                     <tr key={pedido._id} className={`transition ${esPagadoParaPreparar(pedido) ? "bg-emerald-50 hover:bg-emerald-100 border-l-4 border-l-emerald-500" : "hover:bg-gray-50"}`}>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        #{pedido._id}
+                        <a href={rutaFichaPedido(pedido._id)} className="font-mono text-[#243f8c] hover:underline" title={pedido._id}>#{idCorto(pedido._id)}</a>
+                        {pedido.fecha && <span className="block text-xs font-normal text-gray-500">{new Date(pedido.fecha).toLocaleDateString("es-AR")}</span>}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                         <div className="font-medium">{pedido.cliente_email || "Sin email"}</div>
@@ -471,7 +479,8 @@ export default function AdminPedidosPage() {
                           alError={(texto) => setMensaje({ tipo: "error", texto })}
                         />
                         <a
-                          href={`/pedidos/${encodeURIComponent(pedido._id)}`}
+                          href={rutaFichaPedido(pedido._id)}
+                          title="Ficha del pedido: cliente, productos, pagos, entrega, historial, factura y notas internas"
                           className="inline-block text-slate-700 font-medium border border-slate-400 px-2 py-1 rounded hover:bg-slate-50 transition"
                         >
                           Ver detalle

@@ -41,7 +41,9 @@ CAMPOS_INTERNOS = ("riesgo", "revision", "sello", "ajuste_por", "pago_registrado
                    # el motivo del pago manual y el detalle del aviso por mail).
                    "nota_pago", "medio_pago_elegido", "aviso_venta_enviado",
                    "aviso_venta_fecha", "aviso_venta_detalle", "stock_devuelto",
-                   "devolucion")
+                   "devolucion",
+                   # admin-hoy: notas internas y marca de "visto" de la bandeja Hoy.
+                   "notas_internas", "visto_admin", "visto_admin_fecha", "fecha_cancelado")
 
 
 def vista_cliente(pedido: dict, usuario: dict) -> dict:
@@ -630,7 +632,7 @@ def cancelar_pedido(
                 "estado_pago": {"$ne": "APROBADO"}
             },
             {
-                "$set": {"estado": "CANCELADO"}
+                "$set": {"estado": "CANCELADO", "fecha_cancelado": datetime.now(), "visto_admin": True}
             }
         )
 

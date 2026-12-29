@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { esAdminLocal, faltaEnServidor, mensajeError, pedidoAdmin } from "../../../../lib/admin";
@@ -214,7 +215,7 @@ function PedirAProveedor() {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
       <div className="no-imprimir flex flex-wrap items-end justify-between gap-3">
         <div>
-          <a href="/admin/pedidos" className="text-sm text-[#243f8c] hover:underline">← Volver a pedidos</a>
+          <Link href={pedidoId ? `/admin/pedidos/${encodeURIComponent(pedidoId)}` : "/admin/pedidos"} className="text-sm text-[#243f8c] hover:underline">{pedidoId ? "← Volver al pedido" : "← Volver a pedidos"}</Link>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Pedir a proveedor</h1>
           <p className="mt-1 text-sm text-slate-500">
             Pedido #{pedidoId || "—"}{info?.cliente_email ? ` · ${info.cliente_email}` : ""}{info?.estado ? ` · ${String(info.estado).toLowerCase()}` : ""}.

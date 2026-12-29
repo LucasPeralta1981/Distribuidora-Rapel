@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi import HTTPException
 
 from bson import ObjectId
@@ -290,7 +290,8 @@ def registrar_pago_manual(
 
     cliente_email: str | None = None,
     motivo: str | None = None,
-    usuario_admin: dict = Depends(verificar_admin)
+    usuario_admin: dict = Depends(verificar_admin),
+    background_tasks: BackgroundTasks = None,
 ):
 
     # Etapa 4: marcar un pago exige motivo (queda en Auditoría como acción sensible).
@@ -505,7 +506,11 @@ def registrar_pago_manual(
     )
 
     # Aviso de la venta (admin + comprador); nunca rompe el registro del pago.
-    aviso_venta_service.enviar_aviso_venta(db, pedido_id)
+    # admin-hoy: en segundo plano, así la respuesta no espera al SMTP.
+    if isinstance(background_tasks, BackgroundTasks):
+        background_tasks.add_task(aviso_venta_service.enviar_aviso_venta, db, pedido_id)
+    else:
+        aviso_venta_service.enviar_aviso_venta(db, pedido_id)
 
     factura = crear_factura(pedido_id)
 

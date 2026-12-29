@@ -54,7 +54,8 @@ def destinatarios_admin() -> list[str]:
 
 def enlace_admin(pedido_id: str) -> str:
     base = os.getenv("FRONTEND_PUBLIC_URL", "http://localhost:3000").strip().rstrip("/")
-    return f"{base}{RUTA_ADMIN_PEDIDOS}?pedido={quote(str(pedido_id))}"
+    # admin-hoy: abre la ficha del pedido en el panel (antes la lista con ?pedido=).
+    return f"{base}{RUTA_ADMIN_PEDIDOS}/{quote(str(pedido_id))}"
 
 
 def _datos_cliente(db, pedido: dict) -> dict:

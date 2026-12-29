@@ -13,6 +13,9 @@ export default function RegistroPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [telefono, setTelefono] = useState("");
+  // Taller / comercio: queda como pedido de precios mayoristas (lo aprueba RAPEL).
+  const [esTaller, setEsTaller] = useState(false);
+  const [empresa, setEmpresa] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [registrado, setRegistrado] = useState(false);
@@ -37,7 +40,8 @@ export default function RegistroPage() {
       nombre: nombre.trim(),
       email: email.trim().toLowerCase(),
       telefono: telefono.trim(),
-      password
+      password,
+      ...(esTaller ? { solicita_mayorista: true, empresa_solicitada: empresa.trim() } : {}),
     };
 
     try {
@@ -77,6 +81,11 @@ export default function RegistroPage() {
           <p role="status" className="mt-3 text-gray-600">
             Tu cuenta de R.A.P.E.L ya está lista. Iniciá sesión para continuar.
           </p>
+          {esTaller && (
+            <p className="mt-2 text-sm text-gray-600">
+              Recibimos tu pedido de cuenta Taller / Comercio. Cuando la aprobemos vas a ver los precios mayoristas.
+            </p>
+          )}
           <Link href="/login" className="mt-6 inline-block w-full rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]">
             Iniciar sesión
           </Link>
@@ -187,6 +196,29 @@ export default function RegistroPage() {
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
               placeholder="Mínimo 12 caracteres"
             />
+          </div>
+
+          <div className="rounded-lg border border-gray-200 p-3">
+            <label className="flex items-start gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={esTaller} onChange={(e) => setEsTaller(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#243f8c]" />
+              <span>Tengo taller o comercio y quiero precios mayoristas <span className="block text-xs text-gray-500">Lo revisamos y te avisamos. Mientras, comprás como particular.</span></span>
+            </label>
+            {esTaller && (
+              <div className="mt-3">
+                <label htmlFor="empresa" className="mb-1 block text-sm font-medium text-gray-700">Nombre del taller o comercio</label>
+                <input
+                  id="empresa"
+                  name="organization"
+                  type="text"
+                  value={empresa}
+                  maxLength={160}
+                  onChange={(e) => setEmpresa(e.target.value)}
+                  autoComplete="organization"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
+                  placeholder="Ej.: Taller Pérez"
+                />
+              </div>
+            )}
           </div>
 
           <button

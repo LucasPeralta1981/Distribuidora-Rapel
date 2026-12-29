@@ -11,7 +11,8 @@ export async function pedidoAdmin(ruta, opciones = {}) {
   }
   let respuesta;
   try {
-    respuesta = await fetch(`${API_URL}${ruta}`, { ...opciones, headers });
+    // Sin caché del navegador: el panel siempre muestra lo último guardado.
+    respuesta = await fetch(`${API_URL}${ruta}`, { cache: "no-store", ...opciones, headers });
   } catch {
     return { ok: false, status: 0, datos: { detail: "No se pudo conectar con el servidor." } };
   }

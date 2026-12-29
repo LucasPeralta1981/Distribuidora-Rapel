@@ -1,5 +1,5 @@
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 
 from database.mongodb import db
 from services.security_service import verificar_admin
@@ -8,7 +8,7 @@ from services.factura_service import crear_factura
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 
-from services import auditoria_service, aviso_venta_service, estado_pedido_service, medios_pago_service
+from services import auditoria_service, aviso_venta_service, bandeja_hoy_service, estado_pedido_service, medios_pago_service
 
 
 class RegistrarPago(BaseModel):
@@ -347,7 +347,7 @@ def cancelar_pedido(
             "estado": {"$ne": "CANCELADO"},
             "estado_pago": {"$ne": "APROBADO"}
         },
-        {"$set": {"estado": "CANCELADO"}}
+        {"$set": {"estado": "CANCELADO", "fecha_cancelado": datetime.now(timezone.utc), "visto_admin": True}}
     )
 
     if resultado.modified_count:
@@ -368,7 +368,12 @@ def cancelar_pedido(
 # ==========================================
 
 @router.put("/pedido/{pedido_id}/registrar-pago")
-def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = Depends(verificar_admin)):
+def registrar_pago_manual(
+    pedido_id: str,
+    datos: RegistrarPago,
+    usuario: dict = Depends(verificar_admin),
+    background_tasks: BackgroundTasks = None,
+):
     if not isinstance(usuario, dict):
         usuario = {}
     medio = datos.medio.strip().upper()
@@ -400,6 +405,7 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
             "nota_pago": motivo,
             "fecha_pago": ahora,
             "pago_registrado_por": usuario.get("email", ""),
+            "visto_admin": True,
         }
         # Igual que Mercado Pago: un pedido pendiente pasa a PAGADO (si ya está
         # en preparación o más adelante, no se toca su estado logístico).
@@ -441,7 +447,9 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
             pass
 
         # Aviso de la venta (admin + comprador); nunca rompe el registro del pago.
-        aviso_venta_service.enviar_aviso_venta(db, pedido_id)
+        # admin-hoy: va en segundo plano para que la respuesta no espere los
+        # ~7 s del SMTP. Es idempotente (marca atómica en el pedido).
+        avisar_venta(pedido_id, background_tasks)
 
     factura = crear_factura(pedido_id)
     return {
@@ -449,6 +457,15 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
         "mensaje": "Pago registrado",
         "numero_factura": (factura or {}).get("numero"),
     }
+
+
+def avisar_venta(pedido_id, background_tasks: BackgroundTasks | None = None):
+    """Manda el aviso de la venta después de responder (o en el momento si no
+    hay BackgroundTasks, p. ej. llamado desde código o pruebas)."""
+    if isinstance(background_tasks, BackgroundTasks):
+        background_tasks.add_task(aviso_venta_service.enviar_aviso_venta, db, pedido_id)
+    else:
+        aviso_venta_service.enviar_aviso_venta(db, pedido_id)
 
 
 # ==========================================
@@ -545,3 +562,143 @@ def devolver_pedido(pedido_id: str, datos: DevolverPedido, usuario: dict = Depen
     if isinstance(factura, dict) and factura.get("cae"):
         avisos.append("El pedido tiene factura ARCA con CAE: corresponde emitir una nota de crédito.")
     return {"ok": True, "estado": "CANCELADO", "estado_pago": "DEVUELTO", "avisos": avisos}
+
+
+
+# ==========================================
+# BANDEJA "HOY" (admin-hoy)
+# ==========================================
+# Una consulta a pedidos (abiertos + entregados sin cobrar) con proyección
+# chica, más una a clientes por los emails que aparecen. Sin catálogo.
+
+@router.get("/hoy")
+def bandeja_hoy(limite: int = Query(default=bandeja_hoy_service.LIMITE_POR_GRUPO, ge=1, le=bandeja_hoy_service.LIMITE_MAXIMO)):
+    pedidos = list(
+        db.pedidos.find(bandeja_hoy_service.filtro_bandeja(), bandeja_hoy_service.PROYECCION_BANDEJA)
+        .sort("fecha", 1)
+    )
+    emails = sorted({p.get("cliente_email") for p in pedidos if p.get("cliente_email")})
+    clientes = {}
+    if emails:
+        for cliente in db.clientes.find(
+            {"email": {"$in": emails}},
+            {"email": 1, "nombre": 1, "apellido": 1, "telefono": 1, "tipo": 1, "empresa": 1},
+        ):
+            clientes[cliente.get("email")] = cliente
+    grupos = bandeja_hoy_service.armar_bandeja(pedidos, clientes, limite)
+    try:
+        mayoristas = db.clientes.count_documents({"solicitud_mayorista.estado": "PENDIENTE"})
+    except Exception:
+        mayoristas = 0
+    return {
+        "generado": datetime.now(timezone.utc).isoformat(),
+        "grupos": grupos,
+        "mayoristas_por_aprobar": mayoristas,
+    }
+
+
+# ==========================================
+# FICHA DEL PEDIDO (admin-hoy)
+# ==========================================
+
+def _object_id(pedido_id: str) -> ObjectId:
+    try:
+        return ObjectId(str(pedido_id))
+    except Exception:
+        raise HTTPException(status_code=400, detail="El número de pedido no es válido.")
+
+
+def _limpiar(valor):
+    if isinstance(valor, ObjectId):
+        return str(valor)
+    if isinstance(valor, datetime):
+        fecha = valor if valor.tzinfo else valor.replace(tzinfo=timezone.utc)
+        return fecha.isoformat()
+    if isinstance(valor, dict):
+        return {str(k): _limpiar(v) for k, v in valor.items() if k not in ("password", "archivo_id")}
+    if isinstance(valor, list):
+        return [_limpiar(v) for v in valor]
+    return valor
+
+
+@router.get("/pedido/{pedido_id}")
+def ficha_pedido(pedido_id: str, marcar_visto: bool = Query(default=True)):
+    object_id = _object_id(pedido_id)
+    pedido = db.pedidos.find_one({"_id": object_id})
+    if not pedido:
+        raise HTTPException(status_code=404, detail="No encontramos ese pedido.")
+
+    if marcar_visto and not pedido.get("visto_admin"):
+        db.pedidos.update_one({"_id": object_id}, {"$set": {"visto_admin": True, "visto_admin_fecha": datetime.now(timezone.utc)}})
+        pedido["visto_admin"] = True
+
+    email = pedido.get("cliente_email") or ""
+    cliente_doc = db.clientes.find_one({"email": email}, {"password": 0}) if email else None
+    cliente = None
+    if isinstance(cliente_doc, dict):
+        from routes.clientes import estado_de_cliente
+        cliente = {
+            "email": cliente_doc.get("email", ""),
+            "nombre": " ".join(p for p in [str(cliente_doc.get("nombre") or "").strip(), str(cliente_doc.get("apellido") or "").strip()] if p),
+            "telefono": cliente_doc.get("telefono", ""),
+            "tipo": "B2B" if str(cliente_doc.get("tipo") or "").upper() == "B2B" else "B2C",
+            "empresa": cliente_doc.get("empresa", ""),
+            "cuit": cliente_doc.get("cuit", ""),
+            "direccion": cliente_doc.get("direccion", ""),
+            "localidad": cliente_doc.get("localidad", ""),
+            "provincia": cliente_doc.get("provincia", ""),
+            "estado_cliente": estado_de_cliente(cliente_doc),
+            "pedidos": db.pedidos.count_documents({"cliente_email": email}),
+        }
+
+    pagos = [_limpiar(p) for p in db.pagos.find({"pedido_id": str(object_id)}).sort("fecha", 1)]
+    factura_doc = db.facturas.find_one({"pedido_id": str(object_id)})
+    factura = None
+    if isinstance(factura_doc, dict):
+        factura = {k: _limpiar(factura_doc.get(k)) for k in ("numero", "fecha", "total", "cae", "letra", "numero_fiscal") if factura_doc.get(k) is not None}
+    auditoria = list(db.auditoria.find({"referencia": str(object_id)}).sort("fecha", 1).limit(100))
+
+    pedido_limpio = _limpiar(pedido)
+    return {
+        "pedido": pedido_limpio,
+        "cliente": cliente,
+        "pagos": pagos,
+        "factura_interna": factura,
+        "historial": bandeja_hoy_service.historial(pedido, auditoria),
+        "notas_internas": pedido_limpio.get("notas_internas") or [],
+    }
+
+
+class NotaInterna(BaseModel):
+    texto: str = Field(min_length=1, max_length=1000)
+
+
+@router.post("/pedido/{pedido_id}/nota")
+def agregar_nota(pedido_id: str, datos: NotaInterna, usuario: dict = Depends(verificar_admin)):
+    texto = (datos.texto or "").strip()
+    if not texto:
+        raise HTTPException(status_code=400, detail="Escribí la nota.")
+    object_id = _object_id(pedido_id)
+    if not db.pedidos.find_one({"_id": object_id}, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="No encontramos ese pedido.")
+    nota = {
+        "texto": texto,
+        "fecha": datetime.now(timezone.utc),
+        "por": (usuario or {}).get("email", "") if isinstance(usuario, dict) else "",
+    }
+    pedido = db.pedidos.find_one({"_id": object_id}, {"notas_internas": 1}) or {}
+    notas = list(pedido.get("notas_internas") or []) + [nota]
+    db.pedidos.update_one({"_id": object_id}, {"$set": {"notas_internas": notas[-200:], "visto_admin": True}})
+    return {"ok": True, "notas_internas": _limpiar(notas[-200:])}
+
+
+@router.put("/pedido/{pedido_id}/visto")
+def marcar_visto(pedido_id: str):
+    object_id = _object_id(pedido_id)
+    resultado = db.pedidos.update_one(
+        {"_id": object_id},
+        {"$set": {"visto_admin": True, "visto_admin_fecha": datetime.now(timezone.utc)}},
+    )
+    if not resultado.matched_count:
+        raise HTTPException(status_code=404, detail="No encontramos ese pedido.")
+    return {"ok": True}

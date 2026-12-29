@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BandejaHoy from "../../../components/BandejaHoy";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const MUESTRA_PRODUCTOS = 20;
@@ -167,7 +168,10 @@ export default function AdminDashboard() {
       <div className="max-w-5xl mx-auto bg-white p-6 rounded-xl border border-slate-200">
         <h1 className="text-3xl font-bold mb-6">Panel de administración</h1>
 
-        <section aria-label="Resumen de la tienda" className="mb-8">
+        <BandejaHoy />
+
+        <section aria-labelledby="titulo-resumen" className="mb-8">
+          <h2 id="titulo-resumen" className="mb-3 text-xl font-bold text-slate-900">Resumen</h2>
           {errorMetricas && <p role="status" className="mb-3 rounded bg-yellow-50 p-3 text-yellow-800">{errorMetricas}</p>}
           {metricas && (
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">

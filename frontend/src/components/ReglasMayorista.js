@@ -23,12 +23,29 @@ export default function ReglasMayorista({ opciones }) {
   const [vista, setVista] = useState(null);
   const [aviso, setAviso] = useState(null);
 
-  const cargar = useCallback(async () => {
+  const [cargadas, setCargadas] = useState(false);
+
+  // Si la primera lectura falla (p. ej. la sesión todavía se estaba
+  // renovando o el servidor recién arrancaba) reintenta una vez antes de avisar.
+  const cargar = useCallback(async (reintento = true) => {
     const r = await pedidoAdmin("/reglas-mayorista/");
-    if (r.ok) setReglas(ordenarReglas(r.datos));
-    else setAviso({ tipo: "error", texto: errorAdmin(r, "No se pudieron cargar las reglas mayoristas.") });
+    if (r.ok && Array.isArray(r.datos)) {
+      setReglas(ordenarReglas(r.datos));
+      setCargadas(true);
+    } else if (reintento) {
+      window.setTimeout(() => cargar(false), 1200);
+    } else {
+      setAviso({ tipo: "error", texto: errorAdmin(r, "No se pudieron cargar las reglas mayoristas.") });
+    }
   }, []);
   useCargaAdmin(cargar);
+
+  // Al volver a la pestaña, relee la lista (por si se cargó una regla en otra).
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === "visible") cargar(false); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [cargar]);
 
   // Vista previa: cuántos productos toca la regla (con una pausa al tipear).
   useEffect(() => {
@@ -175,7 +192,7 @@ export default function ReglasMayorista({ opciones }) {
                 ))}
               </tbody>
             </table>
-          ) : <p className="mt-2 text-sm text-slate-500">Todavía no hay reglas: los mayoristas pagan el precio mayorista cargado en cada producto, o el público si no tiene.</p>}
+          ) : !cargadas ? <p className="mt-2 text-sm text-slate-500">Cargando reglas…</p> : <p className="mt-2 text-sm text-slate-500">Todavía no hay reglas: los mayoristas pagan el precio mayorista cargado en cada producto, o el público si no tiene.</p>}
         </div>
       </div>
     </section>

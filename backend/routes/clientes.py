@@ -29,6 +29,32 @@ class CambioEstadoCliente(BaseModel):
     nota: str = Field(default="", max_length=500)
 
 
+class CambioTipoCliente(BaseModel):
+    # B2B = Taller / Comercio (precios mayoristas); B2C = Particular.
+    tipo: str = Field(min_length=3, max_length=3)
+    empresa: str = Field(default="", max_length=160)
+    cuit: str = Field(default="", max_length=20)
+    nota: str = Field(default="", max_length=500)
+
+
+class RechazoSolicitud(BaseModel):
+    nota: str = Field(default="", max_length=500)
+
+
+def _solicitud_visible(cliente: dict):
+    solicitud = cliente.get("solicitud_mayorista")
+    if not isinstance(solicitud, dict):
+        return None
+    fecha = solicitud.get("fecha")
+    return {
+        "estado": str(solicitud.get("estado") or "").upper(),
+        "empresa": solicitud.get("empresa", ""),
+        "cuit": solicitud.get("cuit", ""),
+        "fecha": fecha.isoformat() if isinstance(fecha, datetime) else fecha,
+        "nota": solicitud.get("nota", ""),
+    }
+
+
 def estado_de_cliente(cliente: dict) -> str:
     estado = str(cliente.get("estado_cliente") or "").upper()
     if estado in ESTADOS_CLIENTE:
@@ -150,6 +176,8 @@ def listar_clientes_gestion():
             "empresa": cliente.get("empresa", ""),
             "telefono": cliente.get("telefono", ""),
             "provincia": cliente.get("provincia", ""),
+            "cuit": cliente.get("cuit", ""),
+            "solicitud_mayorista": _solicitud_visible(cliente),
             "tipo": cliente.get("tipo", "B2C"),
             "rol": cliente.get("rol", "CLIENTE"),
             "activo": cliente.get("activo", True),
@@ -189,6 +217,72 @@ def cambiar_estado_cliente(email: str, datos: CambioEstadoCliente, usuario: dict
         {k: v for k, v in cambios.items() if k != "estado_actualizado_en"},
     )
     return {"ok": True, "estado_cliente": estado, "activo": cambios["activo"]}
+
+
+# ==========================================
+# admin-hoy: TALLER / COMERCIO (B2B) <-> PARTICULAR (B2C)
+# ==========================================
+
+@router.post("/{email}/tipo")
+def cambiar_tipo_cliente(email: str, datos: CambioTipoCliente, usuario: dict = Depends(verificar_admin)):
+    """Convierte una cuenta común en Taller/Comercio (precios mayoristas) o al revés.
+
+    También es el "Aprobar" de la lista de Mayoristas por aprobar.
+    """
+    tipo = datos.tipo.strip().upper()
+    if tipo not in ("B2B", "B2C"):
+        raise HTTPException(status_code=400, detail="Tipo inválido: Taller/Comercio (B2B) o Particular (B2C).")
+    cliente = _cliente_gestionable(email, usuario)
+    estado_actual = estado_de_cliente(cliente)
+    ahora = datetime.now(timezone.utc)
+    cambios = {"tipo": tipo, "lista_precio": "MAYORISTA" if tipo == "B2B" else "MINORISTA"}
+    if tipo == "B2B":
+        solicitud = cliente.get("solicitud_mayorista") if isinstance(cliente.get("solicitud_mayorista"), dict) else {}
+        empresa = datos.empresa.strip() or str(cliente.get("empresa") or "").strip() or str(solicitud.get("empresa") or "").strip()
+        cuit = datos.cuit.strip() or str(cliente.get("cuit") or "").strip() or str(solicitud.get("cuit") or "").strip()
+        if empresa:
+            cambios["empresa"] = empresa
+        if cuit:
+            cambios["cuit"] = cuit
+        # Un cliente común (ACTIVO) pasa a figurar como Mayorista; si estaba
+        # VIP, moroso o bloqueado, se respeta ese estado.
+        if estado_actual == "ACTIVO":
+            cambios["estado_cliente"] = "MAYORISTA"
+        if solicitud:
+            cambios["solicitud_mayorista.estado"] = "APROBADA"
+            cambios["solicitud_mayorista.resuelta_en"] = ahora
+    else:
+        if estado_actual == "MAYORISTA":
+            cambios["estado_cliente"] = "ACTIVO"
+    if datos.nota.strip():
+        cambios["nota_estado"] = datos.nota.strip()
+    db.clientes.update_one({"_id": cliente["_id"]}, {"$set": cambios})
+    auditoria_service.registrar(
+        db, usuario, "cliente", "tipo", email,
+        {"tipo": cliente.get("tipo", "B2C"), "lista_precio": cliente.get("lista_precio", "MINORISTA"),
+         "estado_cliente": estado_actual},
+        {k: v for k, v in cambios.items() if not k.startswith("solicitud_mayorista.")},
+        motivo=datos.nota.strip() or None,
+    )
+    return {"ok": True, "tipo": tipo, "estado_cliente": cambios.get("estado_cliente", estado_actual)}
+
+
+@router.post("/{email}/solicitud-mayorista/rechazar")
+def rechazar_solicitud_mayorista(email: str, datos: RechazoSolicitud, usuario: dict = Depends(verificar_admin)):
+    cliente = _cliente_gestionable(email, usuario)
+    solicitud = cliente.get("solicitud_mayorista")
+    if not isinstance(solicitud, dict) or str(solicitud.get("estado") or "").upper() != "PENDIENTE":
+        raise HTTPException(status_code=409, detail="Este cliente no tiene una solicitud pendiente.")
+    db.clientes.update_one({"_id": cliente["_id"]}, {"$set": {
+        "solicitud_mayorista.estado": "RECHAZADA",
+        "solicitud_mayorista.nota": datos.nota.strip(),
+        "solicitud_mayorista.resuelta_en": datetime.now(timezone.utc),
+    }})
+    auditoria_service.registrar(
+        db, usuario, "cliente", "rechazar_mayorista", email,
+        {"solicitud": "PENDIENTE"}, {"solicitud": "RECHAZADA"}, motivo=datos.nota.strip() or None,
+    )
+    return {"ok": True}
 
 
 @router.post("/{email}/desactivar")

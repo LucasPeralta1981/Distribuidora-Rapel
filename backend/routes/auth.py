@@ -151,6 +151,9 @@ def registro(cliente: Cliente):
 
         nuevo_cliente = cliente.model_dump()
         nuevo_cliente["email"] = email
+        solicita_mayorista = bool(nuevo_cliente.pop("solicita_mayorista", False))
+        empresa_solicitada = str(nuevo_cliente.pop("empresa_solicitada", "") or "").strip()[:160]
+        cuit_solicitado = str(nuevo_cliente.pop("cuit_solicitado", "") or "").strip()[:20]
 
         # Los campos de permisos y crédito son exclusivamente del servidor.
         nuevo_cliente.update({
@@ -171,6 +174,14 @@ def registro(cliente: Cliente):
             "email_verificado": False,
             "fecha_registro": datetime.now(timezone.utc).replace(tzinfo=None),
         })
+        if solicita_mayorista:
+            # Sigue siendo Particular hasta que el admin la apruebe en Clientes.
+            nuevo_cliente["solicitud_mayorista"] = {
+                "estado": "PENDIENTE",
+                "empresa": empresa_solicitada,
+                "cuit": cuit_solicitado,
+                "fecha": datetime.now(timezone.utc),
+            }
 
         nuevo_cliente["password"] = hash_password(
             cliente.password

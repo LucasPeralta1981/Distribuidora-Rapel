@@ -73,7 +73,8 @@ def mover_estado(database, pedido_id, nuevo: str, usuario=None, permitir_retroce
             detail=f"El pedido ya está {_texto(actual)}: no puede volver a {_texto(nuevo)}.",
         )
 
-    cambios = {"estado": nuevo}
+    # Cualquier acción del admin sobre el pedido lo saca de "Nuevos" (bandeja Hoy).
+    cambios = {"estado": nuevo, "visto_admin": True}
     if nuevo in ("PREPARANDO", "DESPACHADO", "ENTREGADO"):
         cambios[f"fecha_{nuevo.lower()}"] = datetime.now(timezone.utc)
 
