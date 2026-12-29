@@ -18,6 +18,12 @@ os.environ.setdefault(
 )
 os.environ.setdefault("MONGO_DB_NAME", "rapel_test_unit")
 os.environ.setdefault("JWT_SECRET", "backend-tests-only-jwt-secret")
+# Mismos valores que test_backend.py: este archivo se importa antes (orden alfabético)
+# y la configuración de Mercado Pago se lee al importar la app.
+os.environ.setdefault("MERCADOPAGO_ACCESS_TOKEN", "TEST-0000000000000000")
+os.environ.setdefault("MERCADOPAGO_WEBHOOK_SECRET", "backend-tests-only-webhook-secret")
+os.environ.setdefault("BACKEND_PUBLIC_URL", "https://backend.test.invalid")
+os.environ.setdefault("FRONTEND_PUBLIC_URL", "https://frontend.test.invalid")
 
 from bson import ObjectId  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
