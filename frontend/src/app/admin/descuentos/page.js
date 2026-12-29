@@ -5,13 +5,14 @@ import { fechaCorta, porcentaje } from "../../../lib/etapa2.mjs";
 import { valoresFaceta } from "../../../lib/paginacion.mjs";
 import { BuscadorCliente } from "../../../components/BuscadoresAdmin";
 import { AvisoAdmin, EncabezadoAdmin, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
+import ReglasMayorista from "../../../components/ReglasMayorista";
 
 const TIPOS = [["cliente", "Cliente"], ["marca", "Marca"], ["categoria", "Rubro / línea"]];
 const VACIO = { tipo: "marca", valor: "", porcentaje: "", acumulable: false, cliente_email: "", nombre: "", desde: "", hasta: "", nota: "" };
 
 export default function DescuentosPage() {
   const [descuentos, setDescuentos] = useState([]);
-  const [opciones, setOpciones] = useState({ marca: [], categoria: [] });
+  const [opciones, setOpciones] = useState({ marca: [], categoria: [], tipo: [] });
   const [form, setForm] = useState(VACIO);
   const [aviso, setAviso] = useState(null);
 
@@ -20,7 +21,7 @@ export default function DescuentosPage() {
     const [d, p] = await Promise.all([pedidoAdmin("/descuentos/"), pedidoAdmin("/productos/admin/opciones")]);
     if (d.ok) setDescuentos(d.datos);
     else setAviso({ tipo: "error", texto: errorAdmin(d, "No se pudieron cargar los descuentos.") });
-    if (p.ok && p.datos) setOpciones({ marca: valoresFaceta(p.datos.marcas), categoria: valoresFaceta(p.datos.categorias) });
+    if (p.ok && p.datos) setOpciones({ marca: valoresFaceta(p.datos.marcas), categoria: valoresFaceta(p.datos.categorias), tipo: valoresFaceta(p.datos.tipos) });
   }, []);
   useCargaAdmin(cargar);
 
@@ -123,6 +124,8 @@ export default function DescuentosPage() {
           ) : <p className="mt-2 text-sm text-slate-500">No hay descuentos especiales.</p>}
         </section>
       </div>
+
+      <ReglasMayorista opciones={opciones} />
     </main>
   );
 }

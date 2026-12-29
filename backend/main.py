@@ -99,6 +99,7 @@ from routes.seriales import router as seriales_router
 from routes.sincronizacion import router as sincronizacion_router
 from routes.gestion import router as gestion_router, router_gastos as gastos_router
 from routes.descuentos import router as descuentos_router
+from routes.reglas_mayorista import router as reglas_mayorista_router
 from routes.auditoria import router as auditoria_router
 from services.auditoria_middleware import AuditoriaMiddleware
 # Etapa 4
@@ -238,6 +239,7 @@ for router_etapa in (
     gastos_router,
     gestion_router,
     descuentos_router,
+    reglas_mayorista_router,
     auditoria_router,
     seguridad_tienda_router,
     seguridad_admin_router,

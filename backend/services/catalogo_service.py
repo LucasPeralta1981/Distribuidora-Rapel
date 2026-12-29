@@ -16,7 +16,7 @@ import math
 import re
 import unicodedata
 
-from services.precio_service import producto_para_usuario
+from services.precio_service import productos_para_usuario
 
 LIMITE_POR_DEFECTO = 24
 LIMITE_MAXIMO = 100
@@ -33,6 +33,8 @@ PROYECCION_TIENDA = {
         "stock", "a_pedido", "venta_habilitada", "solo_consulta", "destacado",
         "precio", "precio_mayorista", "precio_lista", "precio_oferta",
         "unidad_medida", "venta_minima", "iva", "slug",
+        # Internos (piso del precio mayorista); se quitan antes de responder.
+        "precio_costo", "maestro_codigo",
     )
 }
 
@@ -316,7 +318,7 @@ def listar(coleccion, parametros: dict, usuario=None, *, admin=False) -> dict:
         admin=admin, proyeccion=None if admin else PROYECCION_TIENDA,
     )
     respuesta = {
-        "items": [producto_para_usuario(doc, usuario) for doc in documentos],
+        "items": productos_para_usuario(documentos, usuario),
         "total": total,
         "pagina": pagina,
         "limite": limite,
@@ -395,6 +397,6 @@ def sugerencias(coleccion, texto, limite=10, *, admin=False, estado="activos", u
 
     documentos.sort(key=lambda d: (puntaje_sugerencia(d, texto), normalizar(d.get("nombre"))))
     return {
-        "items": [producto_para_usuario(doc, usuario) for doc in documentos[:limite]],
+        "items": productos_para_usuario(documentos[:limite], usuario),
         "texto": texto,
     }
