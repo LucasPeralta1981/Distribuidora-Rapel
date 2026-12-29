@@ -12,7 +12,7 @@ muestra "Falta configurar ARCA".
     ARCA_CONDICION_IVA   RESPONSABLE_INSCRIPTO | MONOTRIBUTO | EXENTO
     ARCA_PRODUCCION      true = producción; cualquier otro valor = homologación
 
-Datos del emisor para el PDF (opcionales): ARCA_RAZON_SOCIAL, ARCA_DOMICILIO,
+Datos del emisor para el PDF (opcionales): ARCA_RAZON_SOCIAL, ARCA_NOMBRE_FANTASIA, ARCA_DOMICILIO,
 ARCA_IIBB, ARCA_INICIO_ACTIVIDADES.
 
 Las llamadas SOAP se arman a mano (sin dependencias nuevas). Los servidores de
@@ -240,6 +240,7 @@ def leer_configuracion(entorno=None) -> dict:
         "produccion": _es_verdadero(entorno.get("ARCA_PRODUCCION")),
         "vence_certificado": vence_certificado,
         "razon_social": str(entorno.get("ARCA_RAZON_SOCIAL") or "RAPEL").strip(),
+        "nombre_fantasia": str(entorno.get("ARCA_NOMBRE_FANTASIA") or "").strip(),
         "domicilio": str(entorno.get("ARCA_DOMICILIO") or "").strip(),
         "iibb": str(entorno.get("ARCA_IIBB") or "").strip(),
         "inicio_actividades": str(entorno.get("ARCA_INICIO_ACTIVIDADES") or "").strip(),

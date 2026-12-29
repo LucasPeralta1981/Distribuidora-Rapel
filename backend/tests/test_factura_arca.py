@@ -570,6 +570,22 @@ class PreviaYPdf(BaseArca):
                        "importes_fiscales": {"total": 484, "neto": 400, "iva": 84}}
             self.assertTrue(generar_factura_electronica_pdf(factura, pedido).startswith(b"%PDF"))
 
+    def test_pdf_muchos_renglones_pagina_y_lleva_logo(self):
+        from services import pdf_service
+        self.assertTrue(os.path.exists(pdf_service.RUTA_LOGO))
+        items = [{"codigo": f"C{i}", "nombre": "Producto de prueba " * (1 + i % 4), "cantidad": 1,
+                  "precio": 121, "subtotal": 121} for i in range(80)]
+        factura = {"letra": "A", "cbte_tipo": 1, "numero_fiscal": "00003-00000001", "cae": "1",
+                   "cae_vencimiento": "20270108", "fecha_comprobante": "20261229", "ambiente": "HOMOLOGACION",
+                   "pedido_id": self.pedido_id, "qr_url": "https://www.afip.gob.ar/fe/qr/?p=e30=",
+                   "emisor": {"razon_social": "PERALTA LUCAS EMILIANO", "nombre_fantasia": "R.A.P.E.L"},
+                   "receptor": {"doc_tipo": 80, "doc_nro": CUIT_CLIENTE},
+                   "importes_fiscales": {"total": 9680, "neto": 8000, "iva": 1680}}
+        pdf = pdf_service.generar_factura_electronica_pdf(factura, {"items": items})
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertGreaterEqual(pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page "), 3)
+        self.assertIn(b"/Subtype /Image", pdf)
+
     def test_pdf_interno_sin_cae_sigue_igual(self):
         factura_service.crear_factura(self.pedido_id)
         respuesta = facturas_routes.descargar_pdf(self.pedido_id, ADMIN)

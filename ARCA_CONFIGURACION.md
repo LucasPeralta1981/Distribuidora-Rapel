@@ -21,12 +21,17 @@ muestra "Falta configurar ARCA" y el botón aparece deshabilitado.
   quedó autorizado antes de pedir otro. Bloqueo para no emitir dos veces a la vez.
 - **Ticket de acceso (WSAA)** guardado en la colección `arca_tickets` y reutilizado
   hasta 10 minutos antes de vencer (ARCA no da otro mientras haya uno vigente).
-- **PDF** (`GET /facturas/pdf/{pedido}`, admin y cliente): letra y código,
+- **PDF** (`GET /facturas/pdf/{pedido}`, admin y cliente): hoja A4 completa con el
+  logo de R.A.P.E.L (incluido en `backend/assets/rapel-logo.png`, no depende de
+  internet), encabezado con emisor y recuadro de letra y código, bloque del cliente,
+  tabla que se estira hasta el pie y, abajo de todo, totales, leyendas, QR y CAE.
+  Con muchos renglones pagina repitiendo encabezado y títulos ("Página x de y"). Letra y código,
   emisor, receptor, detalle (en A sin IVA), totales, leyenda de Transparencia Fiscal
   (Ley 27.743) en B, CAE, vencimiento y **QR de ARCA**. En homologación lleva la
   marca "comprobante de prueba sin validez fiscal".
 - **Auditoría**: cada emisión queda como acción sensible (quién, letra, número, CAE).
-- El comprobante interno de antes (formato presupuesto) sigue igual.
+- El comprobante interno (sin CAE) usa el mismo diseño, con letra "X" y la leyenda
+  "Comprobante no válido como factura"; sus datos no cambiaron.
 
 ### Rutas (admin)
 
@@ -47,7 +52,19 @@ muestra "Falta configurar ARCA" y el botón aparece deshabilitado.
 | `ARCA_PTO_VTA` | Número del punto de venta web service (p. ej. `3`). |
 | `ARCA_CONDICION_IVA` | `RESPONSABLE_INSCRIPTO`, `MONOTRIBUTO` o `EXENTO`. |
 | `ARCA_PRODUCCION` | `true` para facturas reales; sin valor = **homologación** (pruebas). |
-| `ARCA_RAZON_SOCIAL`, `ARCA_DOMICILIO`, `ARCA_IIBB`, `ARCA_INICIO_ACTIVIDADES` | Datos del emisor para el PDF (obligatorios en una factura real). |
+| `ARCA_RAZON_SOCIAL`, `ARCA_NOMBRE_FANTASIA`, `ARCA_DOMICILIO`, `ARCA_IIBB`, `ARCA_INICIO_ACTIVIDADES` | Datos del emisor para el PDF (obligatorios en una factura real, salvo el nombre de fantasía). |
+
+Ejemplo con los datos de la constancia de ARCA de R.A.P.E.L:
+
+```
+ARCA_CUIT=20-28759895-6
+ARCA_CONDICION_IVA=RESPONSABLE_INSCRIPTO
+ARCA_RAZON_SOCIAL=PERALTA LUCAS EMILIANO
+ARCA_NOMBRE_FANTASIA=R.A.P.E.L
+ARCA_DOMICILIO=Pje. Salceda 626, Tandil (7000), Buenos Aires
+ARCA_IIBB=            # falta el dato: sin valor el PDF muestra "-"
+ARCA_INICIO_ACTIVIDADES=04/2026
+```
 
 Recomendado en Cloud Run: guardar cert y clave en **Secret Manager** y montarlos
 como archivos (`ARCA_CERT=/secrets/arca/rapel.crt`, `ARCA_KEY=/secrets/arca-key/rapel.key`).

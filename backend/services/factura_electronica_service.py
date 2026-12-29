@@ -300,6 +300,7 @@ def _guardar_factura(pedido, config, letra, cbte_tipo, autorizado, importes, con
         "emisor": {
             "cuit": config["cuit"],
             "razon_social": config["razon_social"],
+            "nombre_fantasia": config.get("nombre_fantasia", ""),
             "condicion_iva": config["condicion_iva"],
             "condicion_iva_texto": arca_service.NOMBRES_CONDICION.get(config["condicion_iva"], ""),
             "domicilio": config["domicilio"],
