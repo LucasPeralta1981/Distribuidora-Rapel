@@ -816,7 +816,12 @@ def editar_producto(
 
     resultado = db.productos.update_one({"codigo": codigo, "activo": True}, {"$set": cambios})
     if resultado.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Producto no encontrado")
+        # El panel también edita productos ocultos (filtro "Inactivos"); antes
+        # daba 404. Si no hay uno activo con ese código, se edita el oculto.
+        oculto = db.productos.find_one({"codigo": codigo}, {"_id": 1})
+        if not oculto:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+        db.productos.update_one({"_id": oculto["_id"]}, {"$set": cambios})
     return {"ok": True, "mensaje": "Producto actualizado", "cambios": sorted(cambios)}
 
 

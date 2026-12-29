@@ -9,6 +9,7 @@ const ETIQUETA = Object.fromEntries(ESTADOS_CLIENTE.map(([k, v]) => [k, v.replac
 
 export default function ClientesPage() {
   const [clientes, setClientes] = useState([]);
+  const [cargado, setCargado] = useState(false);
   const [filtro, setFiltro] = useState({ texto: "", estado: "" });
   const [aviso, setAviso] = useState(null);
 
@@ -16,6 +17,7 @@ export default function ClientesPage() {
     const r = await pedidoAdmin("/clientes/gestion/lista");
     if (r.ok) setClientes(r.datos.clientes || []);
     else setAviso({ tipo: "error", texto: errorAdmin(r, "No se pudieron cargar los clientes.") });
+    setCargado(true);
   }, []);
   useCargaAdmin(cargar);
 
@@ -32,6 +34,8 @@ export default function ClientesPage() {
       const respuesta = window.prompt(`${cliente.email} no va a poder ingresar ni comprar. Su historial se conserva. Motivo (opcional):`, "");
       if (respuesta === null) return;
       nota = respuesta;
+    } else if (estado === "MAYORISTA" && cliente.tipo !== "B2B") {
+      if (!window.confirm(`¿Aprobar a ${cliente.email} como mayorista? Va a ver y comprar con los precios mayoristas.`)) return;
     }
     const r = await pedidoAdmin(`/clientes/${encodeURIComponent(cliente.email)}/estado`, { method: "PATCH", body: JSON.stringify({ estado, nota }) });
     setAviso(r.ok ? { tipo: "ok", texto: `Estado de ${cliente.email}: ${ETIQUETA[estado]}.` } : { tipo: "error", texto: errorAdmin(r, "No se pudo cambiar el estado.") });
@@ -48,7 +52,7 @@ export default function ClientesPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <EncabezadoAdmin titulo="Clientes" descripcion="Estados de cada cliente. Inactivo o bloqueado: no puede ingresar ni comprar, y se conserva todo su historial. Solo se puede borrar un cliente sin pedidos. Las cuentas nuevas se abren desde Pedidos → Abrir cuenta de cliente." />
+      <EncabezadoAdmin titulo="Clientes" descripcion="Estados de cada cliente. Inactivo o bloqueado: no puede ingresar ni comprar, y se conserva todo su historial. Solo se puede borrar un cliente sin pedidos. Las cuentas nuevas se abren desde Pedidos → pestaña Clientes → Abrir cuenta de cliente. Para aprobar un mayorista elegí el estado Mayorista: pasa a comprar con precios mayoristas." />
       <AvisoAdmin aviso={aviso} />
       <div className="mt-4 flex flex-wrap gap-2">
         <input value={filtro.texto} onChange={(e) => setFiltro({ ...filtro, texto: e.target.value })} placeholder="Buscar por nombre, email, empresa o provincia" className="campo w-full max-w-sm text-sm" />
@@ -82,7 +86,7 @@ export default function ClientesPage() {
                 </td>
               </tr>
             ))}
-            {!visibles.length && <tr><td colSpan={7} className="py-3 text-slate-500">Sin clientes para mostrar.</td></tr>}
+            {!visibles.length && <tr><td colSpan={7} className="py-3 text-slate-500">{cargado ? "Sin clientes para mostrar." : "Cargando clientes…"}</td></tr>}
           </tbody>
         </table>
       </section>
