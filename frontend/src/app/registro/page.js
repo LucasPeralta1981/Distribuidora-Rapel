@@ -2,10 +2,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import CampoPassword from "../../components/CampoPassword";
+import { useConfiguracionPublica } from "../../lib/configuracion";
+import { enlaceWhatsAppA } from "../../lib/tienda.mjs";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function RegistroPage() {
+  const configuracion = useConfiguracionPublica();
   const [nombre, setNombre] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,8 +26,9 @@ export default function RegistroPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("La contraseña debe tener al menos 6 caracteres.");
+    // Mismo mínimo que el servidor (registro, restablecer y cambiar contraseña).
+    if (password.length < 12) {
+      setError("La contraseña debe tener al menos 12 caracteres.");
       return;
     }
 
@@ -46,7 +50,8 @@ export default function RegistroPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        const mensajeError = data.detail || data.message || data.error || "No se pudo crear la cuenta.";
+        const detalle = Array.isArray(data.detail) ? "Revisá los datos: email válido y contraseña de al menos 12 caracteres." : data.detail;
+        const mensajeError = detalle || data.message || data.error || "No se pudo crear la cuenta.";
         throw new Error(mensajeError);
       }
 
@@ -93,7 +98,18 @@ export default function RegistroPage() {
           Crear cuenta
         </h1>
         <p className="text-center text-gray-600 mb-6 text-sm">
-          Registro rápido para clientes minoristas (B2C)
+          Registro rápido para particulares.
+        </p>
+        <p className="-mt-4 mb-6 text-center text-xs text-gray-500">
+          ¿Tenés taller, comercio o flota?{" "}
+          <a
+            href={enlaceWhatsAppA(configuracion.whatsapp_numero, "Hola, quiero abrir una cuenta para taller/comercio (precios mayoristas).")}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-blue-600 hover:underline"
+          >
+            Pedí tu cuenta Taller / Comercio por WhatsApp
+          </a>
         </p>
 
         {error && (
@@ -167,10 +183,9 @@ export default function RegistroPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={6}
               autoComplete="new-password"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 12 caracteres"
             />
           </div>
 

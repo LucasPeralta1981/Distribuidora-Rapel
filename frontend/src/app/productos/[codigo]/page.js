@@ -362,9 +362,15 @@ export default function ProductoDetalle() {
             <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <p>{error}</p>
               {error.includes("Iniciá sesión") && (
-                <Link href="/login" className="mt-1 inline-block font-semibold underline">
-                  Iniciar sesión
-                </Link>
+                <p className="mt-1">
+                  <Link href="/login" className="font-semibold underline">
+                    Iniciar sesión
+                  </Link>
+                  {" o "}
+                  <Link href="/registro" className="font-semibold underline">
+                    crear una cuenta
+                  </Link>
+                </p>
               )}
             </div>
           )}
