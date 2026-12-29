@@ -435,12 +435,16 @@ def actualizar_cuenta_corriente(email: str, datos: CuentaCorriente, usuario: dic
         cambios["cuenta_corriente_habilitada"] = datos.habilitada
     if datos.limite_credito is not None:
         cambios["limite_credito"] = round(datos.limite_credito, 2)
-    if datos.ajuste_saldo:
-        # Pagos de deuda (negativo) o cargos manuales (positivo).
-        cambios["saldo_cta_cte"] = round(max(0.0, antes["saldo"] + datos.ajuste_saldo), 2)
-    if not cambios:
+    if not cambios and not datos.ajuste_saldo:
         raise HTTPException(status_code=400, detail="No se envió ningún cambio.")
-    db.clientes.update_one({"_id": cliente["_id"]}, {"$set": cambios})
+    if cambios:
+        db.clientes.update_one({"_id": cliente["_id"]}, {"$set": cambios})
+    if datos.ajuste_saldo:
+        # Pagos de deuda (negativo) o cargos manuales (positivo). admin-hoy:
+        # queda como movimiento en el estado de cuenta.
+        from services import cuenta_corriente_service
+        cambios["saldo_cta_cte"] = cuenta_corriente_service.registrar_ajuste(
+            db, cliente.get("email"), datos.ajuste_saldo, motivo, por=usuario.get("email", ""))
     despues = medios_pago_service.cuenta_corriente_de(dict(cliente, **cambios))
     auditoria_service.registrar(db, usuario, "cuenta_corriente", "actualizar", cliente.get("email"),
                                 antes, despues, motivo=motivo, sensible=True)

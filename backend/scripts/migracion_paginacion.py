@@ -41,6 +41,9 @@ INDICES = [
     ("pedidos", [("estado", 1), ("fecha", 1)], {}),
     ("pedidos", [("estado_pago", 1), ("estado", 1)], {}),
     ("clientes", [("solicitud_mayorista.estado", 1)], {"sparse": True}),
+    # Cuenta corriente: movimientos por cliente y pedidos a cuenta abiertos.
+    ("cta_cte_movimientos", [("cliente_email", 1), ("fecha", 1)], {}),
+    ("pedidos", [("medio_pago", 1), ("cuenta_corriente_cargada", 1)], {}),
 ]
 
 

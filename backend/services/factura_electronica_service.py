@@ -90,8 +90,9 @@ def _verificar_pedido(pedido):
         raise PedidoNoFacturable("Pedido no encontrado")
     if pedido.get("estado") == "CANCELADO":
         raise PedidoNoFacturable("No se puede facturar un pedido cancelado")
-    if pedido.get("estado_pago") != "APROBADO":
-        raise PedidoNoFacturable("Solo se puede facturar un pedido con pago aprobado")
+    # admin-hoy: una venta a cuenta corriente también se factura (se cobra después).
+    if pedido.get("estado_pago") not in ("APROBADO", "CUENTA_CORRIENTE"):
+        raise PedidoNoFacturable("Solo se puede facturar un pedido pagado o a cuenta corriente")
 
 
 def _publica(factura):
@@ -121,7 +122,7 @@ def previa(pedido_id, config=None) -> dict:
         "arca": estado,
         "factura": _publica(emitida),
         "receptor": receptor,
-        "facturable": pedido.get("estado_pago") == "APROBADO" and pedido.get("estado") != "CANCELADO",
+        "facturable": pedido.get("estado_pago") in ("APROBADO", "CUENTA_CORRIENTE") and pedido.get("estado") != "CANCELADO",
         "pendiente_verificar": (pedido.get("arca") or {}).get("estado") == "VERIFICAR",
         "ultimo_error": (pedido.get("arca") or {}).get("error"),
     }

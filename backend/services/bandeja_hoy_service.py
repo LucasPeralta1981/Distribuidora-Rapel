@@ -21,7 +21,9 @@ pedidos (estado_pago, estado). Con ellos la consulta toca sólo los abiertos.
 from datetime import datetime, timezone
 
 ESTADOS_ABIERTOS = ["PENDIENTE", "PAGADO", "PREPARANDO", "DESPACHADO"]
-PAGOS_SIN_COBRAR_EXCLUIDOS = ["APROBADO", "DEVUELTO"]
+# Los pedidos a cuenta corriente se cobran desde la cuenta (Cuentas corrientes).
+PAGOS_SIN_COBRAR_EXCLUIDOS = ["APROBADO", "DEVUELTO", "CUENTA_CORRIENTE"]
+PAGOS_PARA_PREPARAR = ("APROBADO", "CUENTA_CORRIENTE")
 GRUPOS = ("nuevos", "para_preparar", "por_cobrar", "para_entregar")
 LIMITE_POR_GRUPO = 8
 LIMITE_MAXIMO = 50
@@ -31,7 +33,7 @@ PROYECCION_BANDEJA = {
     "fecha": 1, "cliente_email": 1, "nombre_facturacion": 1, "total": 1,
     "estado": 1, "estado_pago": 1, "medio_pago": 1, "tipo_entrega": 1,
     "direccion_envio": 1, "visto_admin": 1, "revision": 1, "arca": 1,
-    "fecha_pago": 1, "fecha_preparando": 1, "fecha_despachado": 1,
+    "fecha_pago": 1, "fecha_preparando": 1, "fecha_despachado": 1, "cta_cte": 1,
 }
 
 
@@ -70,7 +72,7 @@ def grupos_de(pedido: dict) -> list[str]:
     grupos = []
     if estado in ("PENDIENTE", "PAGADO") and not pedido.get("visto_admin"):
         grupos.append("nuevos")
-    if pago == "APROBADO" and estado in ("PENDIENTE", "PAGADO", "PREPARANDO"):
+    if pago in PAGOS_PARA_PREPARAR and estado in ("PENDIENTE", "PAGADO", "PREPARANDO"):
         grupos.append("para_preparar")
     if pago not in PAGOS_SIN_COBRAR_EXCLUIDOS and estado in ESTADOS_ABIERTOS + ["ENTREGADO"]:
         grupos.append("por_cobrar")

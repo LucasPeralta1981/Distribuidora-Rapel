@@ -30,6 +30,7 @@ from services.precio_service import precio_para_usuario, desglosar_iva_incluido
 from services.descuento_service import calcular_linea, descuentos_vigentes
 from services import combo_service, estado_pedido_service, medios_pago_service, seguridad_service
 from services.seguridad_service import CHECKOUT_POR_USUARIO
+from services import cuenta_corriente_service
 
 MEDIOS_LEGADOS = {"EFECTIVO": "EFECTIVO", "MERCADOPAGO": "MERCADOPAGO", "MERCADO_PAGO": "MERCADOPAGO",
                   "TRANSFERENCIA": "TRANSFERENCIA", "CUENTA_CORRIENTE": "CUENTA_CORRIENTE"}
@@ -480,6 +481,10 @@ def crear_desde_carrito(
                 detail="No se pudo cargar el pedido a tu cuenta corriente (límite de crédito)."
             )
         pedido["cuenta_corriente_cargada"] = True
+        # admin-hoy: confirmado a cuenta corriente (se prepara sin esperar el
+        # pago) con su vencimiento según el plazo del cliente.
+        pedido["estado_pago"] = "CUENTA_CORRIENTE"
+        pedido["cta_cte"] = cuenta_corriente_service.datos_pedido_nuevo(cliente_doc or {}, pedido["fecha"], total)
 
     # Sello de integridad de importes (detecta cambios hechos por fuera del sistema).
     sello = seguridad_service.sellar(pedido)
@@ -502,6 +507,9 @@ def crear_desde_carrito(
         raise
 
     db.carritos.delete_one({"_id": carrito["_id"]})
+
+    if pedido.get("cuenta_corriente_cargada"):
+        cuenta_corriente_service.movimiento_pedido(db, resultado.inserted_id, cliente_email, total)
 
     if codigo_cupon:
         registrar_uso_cupon(codigo_cupon)
@@ -639,7 +647,7 @@ def cancelar_pedido(
         if resultado.modified_count:
             devolver_stock_pedido(pedido_id)
             try:
-                medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id))
+                medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id), tipo="ANULACION")
             except Exception:
                 pass
 

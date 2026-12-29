@@ -8,7 +8,7 @@ from services.factura_service import crear_factura
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 
-from services import auditoria_service, aviso_venta_service, bandeja_hoy_service, estado_pedido_service, medios_pago_service
+from services import auditoria_service, aviso_venta_service, bandeja_hoy_service, cuenta_corriente_service, estado_pedido_service, medios_pago_service
 
 
 class RegistrarPago(BaseModel):
@@ -353,7 +353,7 @@ def cancelar_pedido(
     if resultado.modified_count:
         devolver_stock_pedido(pedido_id)
         try:
-            medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id))
+            medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=object_id), tipo="ANULACION")
         except Exception:
             pass
 
@@ -411,7 +411,12 @@ def registrar_pago_manual(
         # en preparación o más adelante, no se toca su estado logístico).
         if str(pedido.get("estado") or "PENDIENTE").upper() == "PENDIENTE":
             cambios["estado"] = "PAGADO"
-        if pedido.get("medio_pago") and pedido.get("medio_pago") != medio:
+        if pedido.get("cuenta_corriente_cargada") and pedido.get("medio_pago") == "CUENTA_CORRIENTE":
+            # admin-hoy: sigue siendo una venta a cuenta corriente; se anota
+            # con qué se cobró y la cuenta se acredita más abajo.
+            cambios["medio_pago"] = "CUENTA_CORRIENTE"
+            cambios["medio_cobro"] = medio
+        elif pedido.get("medio_pago") and pedido.get("medio_pago") != medio:
             cambios["medio_pago_elegido"] = pedido.get("medio_pago")
         if pedido.get("comprobante"):
             cambios["comprobante.estado"] = "APROBADO"
@@ -442,7 +447,10 @@ def registrar_pago_manual(
             motivo=motivo, sensible=True,
         )
         try:
-            medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=filtro["_id"]))
+            medios_pago_service.liberar_cuenta_corriente(
+                db, dict(pedido, _id=filtro["_id"]), tipo="COBRANZA",
+                por=usuario.get("email", ""), medio_pago=medio,
+            )
         except Exception:
             pass
 
@@ -504,11 +512,13 @@ def devolver_pedido(pedido_id: str, datos: DevolverPedido, usuario: dict = Depen
         raise HTTPException(status_code=404, detail="Pedido no encontrado")
     if pedido.get("estado_pago") == "DEVUELTO":
         return {"ok": True, "estado": pedido.get("estado"), "estado_pago": "DEVUELTO", "ya_devuelto": True}
-    if pedido.get("estado_pago") != "APROBADO":
+    a_cuenta = str(pedido.get("medio_pago") or "").upper() == "CUENTA_CORRIENTE"
+    if pedido.get("estado_pago") != "APROBADO" and not (a_cuenta and pedido.get("estado_pago") == "CUENTA_CORRIENTE"):
         raise HTTPException(
             status_code=409,
             detail="El pedido no está pagado: usá \"Cancelar\" para anularlo.",
         )
+    estado_pago_antes = pedido.get("estado_pago")
 
     ahora = datetime.now(timezone.utc)
     devolucion = {
@@ -523,7 +533,7 @@ def devolver_pedido(pedido_id: str, datos: DevolverPedido, usuario: dict = Depen
         "estado_anterior": pedido.get("estado"),
     }
     resultado = db.pedidos.update_one(
-        {"_id": object_id, "estado_pago": "APROBADO"},
+        {"_id": object_id, "estado_pago": estado_pago_antes},
         {"$set": {"estado": "CANCELADO", "estado_pago": "DEVUELTO", "devolucion": devolucion}},
     )
     if not getattr(resultado, "modified_count", 0):
@@ -552,6 +562,14 @@ def devolver_pedido(pedido_id: str, datos: DevolverPedido, usuario: dict = Depen
     )
 
     avisos = []
+    if a_cuenta:
+        # admin-hoy: la devolución de un pedido a cuenta corriente se acredita en la cuenta.
+        acreditado = cuenta_corriente_service.acreditar_pedido(
+            db, dict(pedido, estado_pago=estado_pago_antes), "DEVOLUCION", por=usuario.get("email", ""),
+            detalle=f"Devolución del pedido #{str(pedido_id)[-8:].upper()}: {motivo}",
+        )
+        if acreditado:
+            avisos.append(f"Se acreditaron ${acreditado:,.2f} en la cuenta corriente del cliente.".replace(",", "X").replace(".", ",").replace("X", "."))
     if str(pedido.get("medio_pago", "")).upper() == "MERCADOPAGO" or pedido.get("payment_id"):
         avisos.append("Este registro no devuelve el dinero en Mercado Pago: hacelo desde tu cuenta de Mercado Pago.")
     factura = None
@@ -590,10 +608,17 @@ def bandeja_hoy(limite: int = Query(default=bandeja_hoy_service.LIMITE_POR_GRUPO
         mayoristas = db.clientes.count_documents({"solicitud_mayorista.estado": "PENDIENTE"})
     except Exception:
         mayoristas = 0
+    try:
+        vencidas = cuenta_corriente_service.cuentas_vencidas(db)
+    except Exception:
+        vencidas = []
     return {
         "generado": datetime.now(timezone.utc).isoformat(),
         "grupos": grupos,
         "mayoristas_por_aprobar": mayoristas,
+        "cuentas_vencidas": vencidas[:limite],
+        "cuentas_vencidas_total": len(vencidas),
+        "cuentas_vencidas_monto": round(sum(v["vencido"] for v in vencidas), 2),
     }
 
 

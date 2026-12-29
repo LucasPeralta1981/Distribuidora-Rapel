@@ -130,11 +130,25 @@ def cargar_cuenta_corriente(database, cliente_email: str, monto: float) -> bool:
     return False
 
 
-def liberar_cuenta_corriente(database, pedido: dict | None) -> bool:
-    """Descuenta del saldo un pedido en cuenta corriente que se pagó o canceló. Idempotente."""
+def liberar_cuenta_corriente(database, pedido: dict | None, tipo: str = "ANULACION", por: str = "",
+                             medio_pago: str = "") -> bool:
+    """Acredita en la cuenta lo que el pedido debía (se pagó o se canceló). Idempotente.
+
+    admin-hoy: deja la línea en el estado de cuenta (cta_cte_movimientos) y
+    descuenta sólo lo pendiente (si ya hubo cobranzas parciales).
+    """
     pedido = _dict(pedido)
     if pedido.get("medio_pago") != "CUENTA_CORRIENTE" or not pedido.get("cuenta_corriente_cargada"):
         return False
+    from services import cuenta_corriente_service
+    actual = database.pedidos.find_one({"_id": pedido.get("_id")})
+    if isinstance(actual, dict):
+        return cuenta_corriente_service.acreditar_pedido(database, actual, tipo, por=por, medio_pago=medio_pago) > 0
+    return _liberar_viejo(database, pedido)
+
+
+def _liberar_viejo(database, pedido: dict) -> bool:
+    """Camino anterior (sin el pedido en la base): sólo descuenta el saldo."""
     marcado = database.pedidos.update_one(
         {"_id": pedido["_id"], "cuenta_corriente_cargada": True},
         {"$set": {"cuenta_corriente_cargada": False,
@@ -167,7 +181,9 @@ def medios_disponibles(database, cliente: dict | None) -> list[dict]:
     disponibles = []
     for medio in MEDIOS:
         datos = configuracion[medio]
-        if not datos.get("activo"):
+        # admin-hoy: la cuenta corriente se habilita cliente por cliente (con
+        # límite); no depende del interruptor general de medios de pago.
+        if not datos.get("activo") and medio != "CUENTA_CORRIENTE":
             continue
         fila = {"codigo": medio, "nombre": NOMBRES[medio], "instrucciones": datos.get("instrucciones", "")}
         if medio == "MERCADOPAGO" and not mp_configurado():

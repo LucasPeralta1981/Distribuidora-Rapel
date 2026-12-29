@@ -65,7 +65,9 @@ export function pendienteDeVerificar(pedido) {
 // El botón aparece en pedidos pagados (no cancelados) que todavía no tienen CAE.
 export function puedeFacturarArca(pedido) {
   if (!pedido || facturaEmitida(pedido)) return false;
-  return String(pedido.estado_pago || "").toUpperCase() === "APROBADO" && String(pedido.estado || "").toUpperCase() !== "CANCELADO";
+  const pago = String(pedido.estado_pago || "").toUpperCase();
+  // Venta a cuenta corriente: se factura aunque se cobre después.
+  return (pago === "APROBADO" || pago === "CUENTA_CORRIENTE") && String(pedido.estado || "").toUpperCase() !== "CANCELADO";
 }
 
 export function textoFacturaArca(pedido) {
