@@ -56,6 +56,30 @@ export default function PedidoDetallePage() {
   const [error, setError] = useState("");
   const [errorFactura, setErrorFactura] = useState("");
   const [descargandoFactura, setDescargandoFactura] = useState(false);
+  const [pagando, setPagando] = useState(false);
+  const [errorPago, setErrorPago] = useState("");
+
+  // QA 29/12: un pedido con Mercado Pago que quedó sin pagar no tenía forma
+  // de retomar el pago. Se pide un link nuevo (POST /pagos/crear-link).
+  async function pagarConMercadoPago() {
+    try {
+      setPagando(true);
+      setErrorPago("");
+      const respuesta = await authFetch(
+        `${API_URL}/pagos/crear-link/${encodeURIComponent(pedido_id)}`,
+        { method: "POST" }
+      );
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok || !datos.checkout_url) {
+        const detalle = typeof datos.detail === "string" ? datos.detail : datos.detail?.mensaje;
+        throw new Error(detalle || "No se pudo iniciar el pago. Probá de nuevo en unos minutos.");
+      }
+      window.location.href = datos.checkout_url;
+    } catch (err) {
+      setErrorPago(err.message);
+      setPagando(false);
+    }
+  }
 
   // ==========================================
   // CARGAR PEDIDO
@@ -251,6 +275,9 @@ export default function PedidoDetallePage() {
 
       case "CANCELADO":
         return "bg-red-100 text-red-800";
+
+      case "DEVUELTO":
+        return "bg-purple-100 text-purple-800";
 
       default:
         return "bg-gray-100 text-gray-800";
@@ -663,11 +690,32 @@ export default function PedidoDetallePage() {
 
           {/* PREFERENCE ID */}
 
+          {pedido.medio_pago === "MERCADOPAGO" &&
+            ["PENDIENTE", "RECHAZADO"].includes(pedido.estado_pago) &&
+            !["CANCELADO", "RECHAZADO"].includes(pedido.estado) && (
+            <div className="mt-5 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+              <p className="text-sm text-yellow-900">
+                Este pedido todavía no está pagado.
+              </p>
+              <button
+                type="button"
+                onClick={pagarConMercadoPago}
+                disabled={pagando}
+                className="mt-3 rounded-lg bg-[#009ee3] px-5 py-2 text-sm font-semibold text-white hover:bg-[#0089c7] disabled:opacity-60"
+              >
+                {pagando ? "Abriendo Mercado Pago…" : "Pagar con Mercado Pago"}
+              </button>
+              {errorPago && (
+                <p role="alert" className="mt-2 text-sm text-red-700">{errorPago}</p>
+              )}
+            </div>
+          )}
+
           {pedido.preference_id && (
             <div className="mt-5">
 
               <p className="text-sm text-gray-500">
-                Preference ID de Mercado Pago
+                Referencia de Mercado Pago
               </p>
 
               <p className="mt-1 break-all font-mono text-xs">

@@ -41,6 +41,7 @@ export default function CarritoPage() {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
+  const [codigoCupon, setCodigoCupon] = useState("");
   const sesion = useSyncExternalStore(
     suscribirCambiosDeSesion,
     obtenerSesion,
@@ -188,6 +189,55 @@ export default function CarritoPage() {
     } catch (err) {
       console.error(err);
 
+      setError(err.message);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  // ==========================================
+  // CUPÓN DE DESCUENTO (QA 29/12: el backend ya lo aceptaba, faltaba el campo)
+  // ==========================================
+
+  async function aplicarCupon(evento) {
+    evento?.preventDefault();
+    const codigo = codigoCupon.trim().toUpperCase();
+    if (!codigo) return;
+    try {
+      setProcesando(true);
+      setError("");
+      setMensaje("");
+      const respuesta = await authFetch(
+        `${API_URL}/carrito/aplicar-cupon/${encodeURIComponent(clienteEmail)}/${encodeURIComponent(codigo)}`,
+        { method: "POST" }
+      );
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        throw new Error(typeof datos.detail === "string" ? datos.detail : "No se pudo aplicar el cupón.");
+      }
+      setCodigoCupon("");
+      setMensaje(`Cupón ${datos.cupon || codigo} aplicado.`);
+      await cargarCarrito(clienteEmail);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  async function quitarCupon() {
+    try {
+      setProcesando(true);
+      setError("");
+      setMensaje("");
+      const respuesta = await authFetch(
+        `${API_URL}/carrito/quitar-cupon/${encodeURIComponent(clienteEmail)}`,
+        { method: "DELETE" }
+      );
+      if (!respuesta.ok) throw new Error("No se pudo quitar el cupón.");
+      setMensaje("Cupón quitado.");
+      await cargarCarrito(clienteEmail);
+    } catch (err) {
       setError(err.message);
     } finally {
       setProcesando(false);
@@ -573,6 +623,38 @@ export default function CarritoPage() {
 
                   </div>
 
+                  {carrito?.cupon ? (
+                    <div className="mt-4 flex items-center justify-between gap-2 text-sm">
+                      <span className="text-green-700">
+                        Cupón {carrito.cupon}
+                        {" "}
+                        <button type="button" onClick={quitarCupon} disabled={procesando} className="ml-1 text-xs text-gray-500 underline hover:text-red-600">
+                          quitar
+                        </button>
+                      </span>
+                      <span className="font-medium text-green-700">
+                        −$ {Number(carrito?.descuento || 0).toLocaleString("es-AR")}
+                      </span>
+                    </div>
+                  ) : (
+                    items.length > 0 && (
+                      <form onSubmit={aplicarCupon} className="mt-4 flex gap-2">
+                        <label htmlFor="codigo-cupon" className="sr-only">Cupón de descuento</label>
+                        <input
+                          id="codigo-cupon"
+                          value={codigoCupon}
+                          onChange={(e) => setCodigoCupon(e.target.value)}
+                          placeholder="¿Tenés un cupón?"
+                          maxLength={40}
+                          className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase"
+                        />
+                        <button type="submit" disabled={procesando || !codigoCupon.trim()} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] disabled:opacity-50">
+                          Aplicar
+                        </button>
+                      </form>
+                    )
+                  )}
+
                   <div className="mt-4 flex justify-between text-xl">
 
                     <span className="font-semibold">
@@ -580,9 +662,10 @@ export default function CarritoPage() {
                     </span>
 
                     <span className="font-bold">
-                      $
-                      {Number(
-                        carrito?.total || 0
+                      ${" "}
+                      {Math.max(
+                        0,
+                        Number(carrito?.total || 0) - (carrito?.cupon ? Number(carrito?.descuento || 0) : 0)
                       ).toLocaleString(
                         "es-AR"
                       )}

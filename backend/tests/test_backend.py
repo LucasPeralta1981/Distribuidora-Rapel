@@ -329,7 +329,7 @@ class AuthenticationTests(unittest.TestCase):
             nombre="Cliente",
             email=" Cliente@Example.com ",
             telefono="123",
-            password="secret",
+            password="secret-largo-12",
             rol="ADMIN",
             tipo="B2B",
             empresa="No autorizada",
