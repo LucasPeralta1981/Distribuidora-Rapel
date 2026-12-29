@@ -117,7 +117,7 @@ function Comparador() {
                 <li key={`${g.marca}-${g.modelo}`} className="rounded-lg border border-slate-200 p-2">
                   <strong>{g.marca} {g.modelo}</strong>:{" "}
                   {g.productos.map((p) => (
-                    <button key={p.codigo} type="button" onClick={() => elegir(p.codigo)} className="mr-2 text-[#28499a] underline">{p.codigo}{p.proveedor ? ` (${p.proveedor})` : ""}</button>
+                    <button key={p.codigo} type="button" onClick={() => elegir(p.codigo)} className="mr-2 text-[#243f8c] underline">{p.codigo}{p.proveedor ? ` (${p.proveedor})` : ""}</button>
                   ))}
                 </li>
               ))}
@@ -145,7 +145,7 @@ function Comparador() {
                     <tr key={o._id} className={`border-b border-slate-100 ${o.mas_barata ? "bg-emerald-50" : ""}`}>
                       <td className="py-1.5 font-medium">{o.proveedor_nombre}{o.mas_barata && <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">MÁS BARATA</span>}</td>
                       <td className="font-mono text-xs">{o.producto_codigo}</td>
-                      <td>{o.link ? <a href={o.link} target="_blank" rel="noreferrer" className="text-[#28499a] underline">{o.sku_proveedor || "ver"}</a> : o.sku_proveedor || "—"}</td>
+                      <td>{o.link ? <a href={o.link} target="_blank" rel="noreferrer" className="text-[#243f8c] underline">{o.sku_proveedor || "ver"}</a> : o.sku_proveedor || "—"}</td>
                       <td className="text-right">{pesos(o.costo)}</td>
                       <td className="text-right">{pesos(o.precio)}{o.diferencia_vs_mas_barata_pct ? <span className="block text-[11px] text-red-700">+{porcentaje(o.diferencia_vs_mas_barata_pct)}</span> : null}</td>
                       <td className="text-right">{o.stock ?? "—"}</td>
@@ -214,7 +214,7 @@ function Comparador() {
                   {datos.equivalentes.map((p) => (
                     <li key={p.codigo} className={`flex items-center justify-between border-b border-slate-100 py-1.5 ${p.mas_barato ? "bg-emerald-50" : ""}`}>
                       <span>
-                        <button type="button" className="font-mono text-xs text-[#28499a] underline" onClick={() => elegir(p.codigo)}>{p.codigo}</button> {p.nombre} <span className="text-slate-400">{p.marca}</span>
+                        <button type="button" className="font-mono text-xs text-[#243f8c] underline" onClick={() => elegir(p.codigo)}>{p.codigo}</button> {p.nombre} <span className="text-slate-400">{p.marca}</span>
                         <span className="block text-xs text-slate-500">Mejor oferta: {p.mejor_oferta ? `${pesos(p.mejor_oferta.costo ?? p.mejor_oferta.precio)} (${p.mejor_oferta.proveedor_nombre})` : "sin ofertas"}{p.mas_barato ? " · MÁS BARATO" : ""}</span>
                       </span>
                       <button type="button" className="btn btn-fantasma btn-sm" onClick={() => accion(`/catalogo/productos/${encodeURIComponent(codigo)}/equivalentes/${encodeURIComponent(p.codigo)}`, { method: "DELETE" }, "Equivalente quitado.")}>Quitar</button>

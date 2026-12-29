@@ -11,7 +11,7 @@ export default function SeccionMarcas() {
           <li key={marca.nombre}>
             <Link
               href={`/productos?marca=${encodeURIComponent(marca.nombre)}`}
-              className="flex h-24 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 transition hover:border-[#28499a]/40 hover:shadow-sm"
+              className="flex h-24 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 transition hover:border-[#243f8c]/40 hover:shadow-sm"
               aria-label={`Ver productos ${marca.nombre}`}
             >
               <span className="flex h-10 items-center">

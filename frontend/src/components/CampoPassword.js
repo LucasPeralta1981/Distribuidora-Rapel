@@ -29,7 +29,7 @@ export default function CampoPassword({ id, className = "", contenedorClassName 
         aria-label={etiqueta}
         title={etiqueta}
         aria-controls={idCampo}
-        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#28499a]"
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-slate-800 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#243f8c]"
       >
         {visible ? <IconoOjoTachado /> : <IconoOjo />}
       </button>

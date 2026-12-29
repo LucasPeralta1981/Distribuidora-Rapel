@@ -177,7 +177,7 @@ export default function PedidosPage() {
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-6xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-3xl font-bold">Iniciá sesión para ver tus pedidos</h1>
-          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white">
+          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white">
             Iniciar sesión
           </Link>
         </div>
@@ -211,7 +211,7 @@ export default function PedidosPage() {
 
           <button
             onClick={cargarPedidos}
-            className="mt-5 rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
+            className="mt-5 rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white"
           >
             Reintentar
           </button>
@@ -257,7 +257,7 @@ export default function PedidosPage() {
 
             <Link
               href="/carrito"
-              className="rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
+              className="rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
             >
               Mi carrito
             </Link>
@@ -280,7 +280,7 @@ export default function PedidosPage() {
 
             <Link
               href="/productos"
-              className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
+              className="mt-6 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white"
             >
               Ver productos
             </Link>
@@ -449,7 +449,7 @@ export default function PedidosPage() {
                 <div className="mt-5 border-t pt-5">
                   <Link
                     href={`/pedidos/${pedido._id}`}
-                    className="inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white transition hover:bg-[#1f3a7d]"
+                    className="inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white transition hover:bg-[#1f3a7d]"
                   >
                     Ver detalle del pedido →
                   </Link>

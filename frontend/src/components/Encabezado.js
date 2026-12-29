@@ -30,7 +30,7 @@ function EncabezadoTienda({ pathname }) {
 
   return (
     <header className="no-imprimir sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
-      <div className="hidden bg-[#28499a] text-[12px] text-white/90 sm:block">
+      <div className="hidden bg-[#243f8c] text-[12px] text-white/90 sm:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-1.5">
           <p>Repuestos, accesorios y herramientas · Tandil, Buenos Aires</p>
           <p>Comprá online o consultanos por WhatsApp</p>
@@ -39,9 +39,9 @@ function EncabezadoTienda({ pathname }) {
 
       <div className="mx-auto grid max-w-7xl grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-6 md:grid-cols-[auto_minmax(0,1fr)_auto]">
         <Link href="/" className="flex items-center gap-2.5 rounded-md" aria-label="R.A.P.E.L, ir al inicio">
-          <Image src="/rapel-isotipo.webp" alt="" width={40} height={42} priority className="h-10 w-auto" />
+          <Image src="/rapel-isotipo.webp" alt="" width={40} height={40} priority className="h-10 w-auto" />
           <span className="leading-tight">
-            <span className="block font-[family-name:var(--font-display)] text-lg font-extrabold tracking-[0.12em] text-[#28499a]">R.A.P.E.L</span>
+            <span className="block font-[family-name:var(--font-display)] text-lg font-extrabold tracking-[0.12em] text-[#243f8c]">R.A.P.E.L</span>
             <span className="hidden text-[11px] text-slate-500 sm:block">Repuestos, accesorios y herramientas</span>
           </span>
         </Link>
@@ -97,7 +97,7 @@ function EnlaceCategoria({ href, activo, children }) {
     <Link
       href={href}
       aria-current={activo ? "page" : undefined}
-      className={`shrink-0 rounded-full px-3 py-1 font-medium transition ${activo ? "bg-[#eaf0fb] text-[#28499a]" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+      className={`shrink-0 rounded-full px-3 py-1 font-medium transition ${activo ? "bg-[#eaf0fb] text-[#243f8c]" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
     >
       {children}
     </Link>
@@ -118,7 +118,7 @@ function MenuUsuario({ usuario, esAdmin }) {
         <p className="truncate px-4 py-2 text-xs text-slate-500">{usuario.email}</p>
         <Link href="/pedidos" className="block px-4 py-2 text-slate-700 hover:bg-slate-50">Mis pedidos</Link>
         <Link href="/carrito" className="block px-4 py-2 text-slate-700 hover:bg-slate-50">Carrito</Link>
-        {esAdmin && <Link href="/admin/dashboard" className="block px-4 py-2 font-medium text-[#28499a] hover:bg-slate-50">Panel de administración</Link>}
+        {esAdmin && <Link href="/admin/dashboard" className="block px-4 py-2 font-medium text-[#243f8c] hover:bg-slate-50">Panel de administración</Link>}
         <button
           type="button"
           onClick={() => {

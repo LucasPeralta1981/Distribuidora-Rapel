@@ -294,7 +294,7 @@ export default function PedidoDetallePage() {
 
           <button
             onClick={cargarPedido}
-            className="mt-5 rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
+            className="mt-5 rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white"
           >
             Reintentar
           </button>
@@ -317,7 +317,7 @@ export default function PedidoDetallePage() {
 
           <Link
             href="/pedidos"
-            className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
+            className="mt-5 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white"
           >
             Volver a mis pedidos
           </Link>
@@ -443,10 +443,10 @@ export default function PedidoDetallePage() {
           <div className="mt-5 space-y-4">
 
             {separarItemsPedido(pedido).combos.map((combo, indice) => (
-              <div key={`combo-${indice}`} className="rounded-xl border border-[#28499a]/30 bg-blue-50/40 p-5">
+              <div key={`combo-${indice}`} className="rounded-xl border border-[#243f8c]/30 bg-blue-50/40 p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[#28499a]">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#243f8c]">
                       Oferta del día{combo.oferta_titulo ? ` · ${combo.oferta_titulo}` : ""}
                     </p>
                     <h3 className="mt-1 text-lg font-bold">{combo.nombre}</h3>
@@ -780,7 +780,7 @@ export default function PedidoDetallePage() {
                   type="button"
                   onClick={descargarFacturaPdf}
                   disabled={descargandoFactura}
-                  className="inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white transition hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white transition hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {descargandoFactura ? "Preparando factura..." : "Descargar factura PDF"}
                 </button>
@@ -841,7 +841,7 @@ export default function PedidoDetallePage() {
 
           <Link
             href="/productos"
-            className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
+            className="rounded-lg text-sm bg-[#243f8c] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
           >
             Seguir comprando
           </Link>

@@ -261,7 +261,7 @@ export default function AdminPedidosPage() {
                 }}
                 className={`px-4 py-2 rounded-lg font-medium transition ${
                   filtro === estado.id 
-                    ? "bg-[#28499a] text-white shadow-sm" 
+                    ? "bg-[#243f8c] text-white shadow-sm" 
                     : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                 }`}
               >
@@ -397,7 +397,7 @@ export default function AdminPedidosPage() {
                         )}
                         <a
                           href={`/admin/presupuestos?pedido=${encodeURIComponent(pedido._id)}`}
-                          className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
+                          className="inline-block text-[#243f8c] hover:text-[#1f3a7d] font-medium border border-[#243f8c] px-2 py-1 rounded hover:bg-blue-50 transition"
                         >
                           Nota de pedido
                         </a>
@@ -406,7 +406,7 @@ export default function AdminPedidosPage() {
                           <a
                             href={rutaFacturaPedido(pedido._id)}
                             title="Comprobante interno del pedido (formato presupuesto, no válido como factura fiscal; la factura con CAE es el botón Factura ARCA). Desde ahí se imprime o se guarda en PDF."
-                            className="inline-block text-[#28499a] hover:text-[#1f3a7d] font-medium border border-[#28499a] px-2 py-1 rounded hover:bg-blue-50 transition"
+                            className="inline-block text-[#243f8c] hover:text-[#1f3a7d] font-medium border border-[#243f8c] px-2 py-1 rounded hover:bg-blue-50 transition"
                           >
                             Factura
                           </a>
@@ -513,7 +513,7 @@ function PanelClientes() {
       {esB2B && <div className="space-y-4 rounded-lg border border-sky-100 bg-sky-50 p-4"><h3 className="font-semibold text-[#173274]">Datos de la empresa</h3>{campo("empresa", "Razón social", "text", true, { autoComplete: "organization" })}{campo("cuit", "CUIT", "text", true, { inputMode: "numeric", maxLength: 13, placeholder: "20-12345678-6" })}{campo("direccion", "Dirección", "text", true, { autoComplete: "street-address" })}<div className="grid gap-3 sm:grid-cols-2">{campo("localidad", "Localidad")}{campo("provincia", "Provincia")}</div><p className="text-xs leading-5 text-slate-600">El CUIT debe tener 11 dígitos válidos. La cuenta empresa se crea con lista mayorista.</p></div>}
       {campo("password", "Contraseña temporal (12 caracteres o más)", "password", true, { minLength: 12, autoComplete: "new-password" })}
       {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
-      <button disabled={cargando} className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Crear cuenta"}</button>
+      <button disabled={cargando} className="w-full rounded-lg bg-[#243f8c] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Crear cuenta"}</button>
       <p className="text-xs leading-5 text-slate-500">El registro público sigue creando cuentas particulares. Las cuentas B2B se abren desde acá para que el equipo valide el CUIT.</p>
     </form>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -557,10 +557,10 @@ function PanelProveedores() {
       <div className="grid gap-3 sm:grid-cols-2">{campos.map(([campo, etiqueta]) => <label key={campo} className="block text-sm font-medium text-slate-700">{etiqueta}<input required={campo === "empresa"} type={campo === "email" ? "email" : "text"} value={formulario[campo]} onChange={(e) => setFormulario((actual) => ({ ...actual, [campo]: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>)}</div>
       <label className="block text-sm font-medium text-slate-700">Notas<textarea rows={3} value={formulario.notas} onChange={(e) => setFormulario((actual) => ({ ...actual, notas: e.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
       {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
-      <button disabled={cargando} className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar proveedor"}</button>
+      <button disabled={cargando} className="w-full rounded-lg bg-[#243f8c] px-4 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar proveedor"}</button>
     </form>
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-200 p-5"><h2 className="font-bold text-slate-900">Proveedores</h2><p className="mt-1 text-sm text-slate-500">{proveedores.length} ficha(s)</p></div>
-      {proveedores.length ? <ul className="divide-y divide-slate-100">{proveedores.map((proveedor) => <li key={proveedor._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="font-semibold text-slate-900">{proveedor.empresa}</p><p className="text-sm text-slate-600">{[proveedor.contacto, proveedor.email, proveedor.telefono].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>{proveedor.sitio_web && <a className="text-sm text-[#28499a] underline" href={proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`} target="_blank" rel="noreferrer">Abrir sitio</a>}</div>{proveedor.activo !== false && <div className="flex flex-wrap items-center gap-2"><a href={`/admin/cargar-producto?${new URLSearchParams({ proveedor: proveedor.empresa, sitio: proveedor.sitio_web ? (proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`) : "" })}`} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] hover:bg-blue-50">Cargar producto</a><button type="button" onClick={() => desactivar(proveedor)} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Desactivar</button></div>}</li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no hay proveedores cargados.</p>}
+      {proveedores.length ? <ul className="divide-y divide-slate-100">{proveedores.map((proveedor) => <li key={proveedor._id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"><div><p className="font-semibold text-slate-900">{proveedor.empresa}</p><p className="text-sm text-slate-600">{[proveedor.contacto, proveedor.email, proveedor.telefono].filter(Boolean).join(" · ") || "Sin datos de contacto"}</p>{proveedor.sitio_web && <a className="text-sm text-[#243f8c] underline" href={proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`} target="_blank" rel="noreferrer">Abrir sitio</a>}</div>{proveedor.activo !== false && <div className="flex flex-wrap items-center gap-2"><a href={`/admin/cargar-producto?${new URLSearchParams({ proveedor: proveedor.empresa, sitio: proveedor.sitio_web ? (proveedor.sitio_web.startsWith("http") ? proveedor.sitio_web : `https://${proveedor.sitio_web}`) : "" })}`} className="rounded-lg border border-[#243f8c] px-3 py-2 text-sm font-semibold text-[#243f8c] hover:bg-blue-50">Cargar producto</a><button type="button" onClick={() => desactivar(proveedor)} className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Desactivar</button></div>}</li>)}</ul> : <p className="p-5 text-sm text-slate-600">Todavía no hay proveedores cargados.</p>}
     </div>
   </section>;
 }
@@ -596,10 +596,10 @@ function PanelEnvios() {
     <p className="mt-2 text-sm leading-6 text-slate-600">Configurá una tarifa fija por pedido. El monto se consulta y suma en el servidor; no se acepta el valor enviado por el navegador. Si todavía no definiste el precio, dejala desactivada.</p>
     <form onSubmit={guardar} className="mt-5 space-y-4">
       <label className="block text-sm font-semibold text-slate-700">Importe en pesos argentinos<input required type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-3 text-lg" placeholder="Ej.: 4500" /></label>
-      <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-4"><input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} className="mt-1 h-4 w-4 accent-[#28499a]" /><span><strong className="block text-sm text-slate-800">Ofrecer envío a domicilio</strong><span className="text-sm text-slate-600">Tarifa fija por pedido, editable cuando cambien tus costos.</span></span></label>
+      <label className="flex items-start gap-3 rounded-lg border border-slate-200 p-4"><input type="checkbox" checked={activa} onChange={(e) => setActiva(e.target.checked)} className="mt-1 h-4 w-4 accent-[#243f8c]" /><span><strong className="block text-sm text-slate-800">Ofrecer envío a domicilio</strong><span className="text-sm text-slate-600">Tarifa fija por pedido, editable cuando cambien tus costos.</span></span></label>
       <p className="text-xs text-slate-500">{configurada ? "Hay una tarifa guardada." : "Todavía no hay tarifa guardada."} La modalidad por zona o código postal puede agregarse cuando definamos esas reglas.</p>
       {mensaje && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{mensaje}</p>}
-      <button disabled={cargando} className="rounded-lg bg-[#28499a] px-5 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar tarifa"}</button>
+      <button disabled={cargando} className="rounded-lg bg-[#243f8c] px-5 py-3 font-semibold text-white disabled:bg-slate-400">{cargando ? "Guardando…" : "Guardar tarifa"}</button>
     </form>
   </section>;
 }

@@ -223,7 +223,7 @@ export default function PagosSeguridadPage() {
                 <td className="whitespace-nowrap py-1.5">{fechaHora(p.comprobante?.fecha)}</td>
                 <td>{p.cliente_email}</td>
                 <td>{pesos(p.total)}</td>
-                <td><button type="button" onClick={() => verComprobante(p)} className="text-[#28499a] hover:underline">{p.comprobante?.nombre || "Ver"}</button></td>
+                <td><button type="button" onClick={() => verComprobante(p)} className="text-[#243f8c] hover:underline">{p.comprobante?.nombre || "Ver"}</button></td>
                 <td className="whitespace-nowrap text-right">
                   <button type="button" onClick={() => marcarPagado(p)} className="btn btn-fantasma btn-sm">Marcar pagado</button>
                   <button type="button" onClick={() => rechazarComprobante(p)} className="btn btn-fantasma btn-sm text-red-700">Rechazar</button>

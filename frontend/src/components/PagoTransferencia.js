@@ -105,7 +105,7 @@ export default function PagoTransferencia({ pedidoId }) {
               className="mt-1 block w-full text-sm"
             />
           </label>
-          <button type="submit" disabled={subiendo || !archivo} className="rounded-lg bg-[#28499a] px-4 py-2 text-sm font-semibold text-white disabled:bg-gray-400">
+          <button type="submit" disabled={subiendo || !archivo} className="rounded-lg bg-[#243f8c] px-4 py-2 text-sm font-semibold text-white disabled:bg-gray-400">
             {subiendo ? "Subiendo..." : "Enviar comprobante"}
           </button>
         </form>

@@ -120,9 +120,9 @@ function CatalogoProductos() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <nav aria-label="Ruta de navegación" className="text-xs text-slate-500">
-        <Link href="/" className="hover:text-[#28499a]">Inicio</Link>
+        <Link href="/" className="hover:text-[#243f8c]">Inicio</Link>
         <span aria-hidden="true" className="mx-1.5">/</span>
-        <Link href="/productos" className="hover:text-[#28499a]">Productos</Link>
+        <Link href="/productos" className="hover:text-[#243f8c]">Productos</Link>
         {categoria && (
           <>
             <span aria-hidden="true" className="mx-1.5">/</span>
@@ -174,7 +174,7 @@ function CatalogoProductos() {
             )}
             <BloqueFiltro titulo="Disponibilidad">
               <label className="flex cursor-pointer items-center gap-2 px-2 py-1 text-slate-700">
-                <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#28499a]" />
+                <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#243f8c]" />
                 Solo disponibles para comprar
               </label>
             </BloqueFiltro>
@@ -216,7 +216,7 @@ function CatalogoProductos() {
               </select>
             </label>
             <label className="flex items-center gap-2 px-1 text-sm text-slate-700 lg:hidden">
-              <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#28499a]" />
+              <input type="checkbox" checked={disponible} onChange={(e) => navegar({ disponible: e.target.checked })} className="h-4 w-4 accent-[#243f8c]" />
               Disponibles
             </label>
             {hayFiltros && (
@@ -347,7 +347,7 @@ function BotonFiltro({ activo, onClick, cantidad, children }) {
       type="button"
       onClick={onClick}
       aria-pressed={activo}
-      className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left transition ${activo ? "bg-[#eaf0fb] font-semibold text-[#28499a]" : "text-slate-700 hover:bg-slate-100"}`}
+      className={`flex items-center justify-between rounded-md px-2 py-1.5 text-left transition ${activo ? "bg-[#eaf0fb] font-semibold text-[#243f8c]" : "text-slate-700 hover:bg-slate-100"}`}
     >
       <span className="truncate">{children}</span>
       {cantidad != null && <span className="ml-2 text-xs text-slate-400">{cantidad.toLocaleString("es-AR")}</span>}

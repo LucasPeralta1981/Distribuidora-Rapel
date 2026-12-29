@@ -301,7 +301,7 @@ export default function CheckoutPage() {
       <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <div className="mx-auto max-w-5xl rounded-xl bg-white p-8 text-center shadow-sm">
           <h1 className="text-2xl font-bold">Iniciá sesión para continuar con la compra</h1>
-          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 text-white">
+          <Link href="/login" className="mt-5 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 text-white">
             Iniciar sesión
           </Link>
         </div>
@@ -420,7 +420,7 @@ export default function CheckoutPage() {
                   type="button"
                   onClick={() => continuarAPago(pedidoCreado.pedido_id)}
                   disabled={procesando}
-                  className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
+                  className="rounded-lg text-sm bg-[#243f8c] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
                 >
                   {procesando ? "Conectando con Mercado Pago..." : "Pagar con Mercado Pago"}
                 </button>
@@ -435,7 +435,7 @@ export default function CheckoutPage() {
 
               <Link
                 href={`/pedidos/${pedidoCreado.pedido_id}`}
-                className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
+                className="rounded-lg text-sm bg-[#243f8c] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
               >
                 Ver pedido
               </Link>
@@ -470,7 +470,7 @@ export default function CheckoutPage() {
 
             <Link
               href="/productos"
-              className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white"
+              className="mt-6 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white"
             >
               Ver productos
             </Link>
@@ -549,7 +549,7 @@ export default function CheckoutPage() {
 
                       {esCombo(item) ? (
                         <>
-                          <p className="text-xs font-semibold uppercase tracking-wide text-[#28499a]">Oferta del día · combo</p>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-[#243f8c]">Oferta del día · combo</p>
                           {detalleItems(item.componentes) && (
                             <p className="text-sm text-gray-500">{detalleItems(item.componentes)}</p>
                           )}
@@ -751,7 +751,7 @@ export default function CheckoutPage() {
               <button
                 onClick={crearPedido}
                 disabled={procesando || !medioPago}
-                className="mt-6 w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
+                className="mt-6 w-full rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d] disabled:cursor-not-allowed disabled:bg-gray-400"
               >
                 {procesando
                   ? (medioPago === "MERCADOPAGO" ? "Preparando pago..." : "Creando pedido...")

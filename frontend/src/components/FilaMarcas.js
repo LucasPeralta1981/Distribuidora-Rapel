@@ -57,8 +57,8 @@ function Chip({ activo, onClick, etiqueta, children }) {
       aria-label={etiqueta}
       className={`flex h-12 shrink-0 snap-start items-center gap-2 rounded-xl border px-4 transition ${
         activo
-          ? "border-[#28499a] bg-[#eaf0fb] text-[#28499a] ring-2 ring-[#28499a]/30"
-          : "border-slate-200 bg-white text-slate-800 hover:border-[#28499a]/50"
+          ? "border-[#243f8c] bg-[#eaf0fb] text-[#243f8c] ring-2 ring-[#243f8c]/30"
+          : "border-slate-200 bg-white text-slate-800 hover:border-[#243f8c]/50"
       }`}
     >
       {children}

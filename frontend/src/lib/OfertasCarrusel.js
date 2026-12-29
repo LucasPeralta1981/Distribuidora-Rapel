@@ -53,7 +53,7 @@ function OpcionesDeCompra({ oferta, agregando, alComprar, whatsapp }) {
               onClick={() => alComprar(oferta, opcion)}
               disabled={Boolean(agregando)}
               aria-label={`${textoBotonComprar(opcion)}: ${opcion.nombre}`}
-              className="mt-2 w-full rounded-lg bg-[#28499a] px-3 py-2.5 text-sm font-bold text-white transition hover:bg-[#1b3474] disabled:cursor-wait disabled:opacity-70"
+              className="mt-2 w-full rounded-lg bg-[#243f8c] px-3 py-2.5 text-sm font-bold text-white transition hover:bg-[#1b3474] disabled:cursor-wait disabled:opacity-70"
             >
               {ocupado ? "Agregando…" : textoBotonComprar(opcion)}
             </button>
@@ -200,7 +200,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual - 1)}
                 aria-label="Oferta anterior"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#28499a] shadow-sm transition hover:border-[#28499a]"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#243f8c] shadow-sm transition hover:border-[#243f8c]"
               >
                 ‹
               </button>
@@ -208,7 +208,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual + 1)}
                 aria-label="Oferta siguiente"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#28499a] shadow-sm transition hover:border-[#28499a]"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-lg text-[#243f8c] shadow-sm transition hover:border-[#243f8c]"
               >
                 ›
               </button>
@@ -258,7 +258,7 @@ export default function OfertasCarrusel() {
                   {enlaceInterno(oferta.enlace) ? (
                     <Link
                       href={oferta.enlace}
-                      className="block rounded-xl transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#28499a]"
+                      className="block rounded-xl transition hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#243f8c]"
                     >
                       {imagen}
                     </Link>
@@ -284,7 +284,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual - 1)}
                 aria-label="Oferta anterior"
-                className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#28499a]/85 text-xl font-bold text-white shadow sm:hidden"
+                className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#243f8c]/85 text-xl font-bold text-white shadow sm:hidden"
               >
                 ‹
               </button>
@@ -292,7 +292,7 @@ export default function OfertasCarrusel() {
                 type="button"
                 onClick={() => irA(actual + 1)}
                 aria-label="Oferta siguiente"
-                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#28499a]/85 text-xl font-bold text-white shadow sm:hidden"
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#243f8c]/85 text-xl font-bold text-white shadow sm:hidden"
               >
                 ›
               </button>
@@ -309,7 +309,7 @@ export default function OfertasCarrusel() {
                 onClick={() => irA(Math.min(i, ultimoIndice()))}
                 aria-label={`Ver oferta ${i + 1}`}
                 aria-current={i === actual ? "true" : undefined}
-                className={`h-2.5 rounded-full transition-all ${i === actual ? "w-6 bg-[#28499a]" : "w-2.5 bg-[#28499a]/30 hover:bg-[#28499a]/60"}`}
+                className={`h-2.5 rounded-full transition-all ${i === actual ? "w-6 bg-[#243f8c]" : "w-2.5 bg-[#243f8c]/30 hover:bg-[#243f8c]/60"}`}
               />
             ))}
           </div>

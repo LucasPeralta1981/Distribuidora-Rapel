@@ -203,13 +203,13 @@ export default function ProductoDetalle() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <nav aria-label="Ruta de navegación" className="text-xs text-slate-500">
-        <Link href="/" className="hover:text-[#28499a]">Inicio</Link>
+        <Link href="/" className="hover:text-[#243f8c]">Inicio</Link>
         <span aria-hidden="true" className="mx-1.5">/</span>
-        <Link href="/productos" className="hover:text-[#28499a]">Productos</Link>
+        <Link href="/productos" className="hover:text-[#243f8c]">Productos</Link>
         {productoActual.categoria && (
           <>
             <span aria-hidden="true" className="mx-1.5">/</span>
-            <Link href={`/productos?categoria=${encodeURIComponent(productoActual.categoria)}`} className="hover:text-[#28499a]">
+            <Link href={`/productos?categoria=${encodeURIComponent(productoActual.categoria)}`} className="hover:text-[#243f8c]">
               {productoActual.categoria}
             </Link>
           </>
@@ -259,7 +259,7 @@ export default function ProductoDetalle() {
 
           <div className="mt-5 rounded-xl bg-slate-50 p-4">
             {productoActual.precio_tipo === "MAYORISTA" && (
-              <p className="text-xs font-semibold uppercase text-[#28499a]">Precio mayorista</p>
+              <p className="text-xs font-semibold uppercase text-[#243f8c]">Precio mayorista</p>
             )}
             <p className="text-3xl font-bold text-slate-900">
               {consulta ? "Consultar precio" : formatearPrecio(productoActual.precio)}

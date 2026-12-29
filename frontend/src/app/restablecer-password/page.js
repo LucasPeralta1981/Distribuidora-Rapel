@@ -59,7 +59,7 @@ function Restablecer() {
         ) : listo ? (
           <div className="mt-4 space-y-4">
             <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Contraseña actualizada. Ya podés iniciar sesión.</p>
-            <Link href="/login" className="block w-full rounded-lg bg-[#28499a] px-4 py-2 text-center text-sm font-semibold text-white hover:bg-[#1f3a7d]">Iniciar sesión</Link>
+            <Link href="/login" className="block w-full rounded-lg bg-[#243f8c] px-4 py-2 text-center text-sm font-semibold text-white hover:bg-[#1f3a7d]">Iniciar sesión</Link>
           </div>
         ) : (
           <form onSubmit={guardar} className="mt-5 space-y-4">
@@ -76,7 +76,7 @@ function Restablecer() {
               <label htmlFor="password-repetir" className="block text-sm font-medium text-gray-700">Repetir contraseña</label>
               <CampoPassword id="password-repetir" required minLength={12} maxLength={128} autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-gray-300 px-3 py-2" />
             </div>
-            <button disabled={guardando} className="w-full rounded-lg bg-[#28499a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f3a7d] disabled:bg-gray-400">
+            <button disabled={guardando} className="w-full rounded-lg bg-[#243f8c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f3a7d] disabled:bg-gray-400">
               {guardando ? "Guardando…" : "Guardar contraseña"}
             </button>
           </form>

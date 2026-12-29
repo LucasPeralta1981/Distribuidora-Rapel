@@ -50,7 +50,7 @@ function Verificar() {
         {estado === "sin_token" && <p role="alert" className="mt-4 text-sm text-red-700">El enlace no es válido.</p>}
         {estado === "ok" && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{mensaje}</p>}
         {estado === "error" && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{mensaje}</p>}
-        <Link href="/pedidos" className="mt-6 inline-block rounded-lg bg-[#28499a] px-4 py-2 text-sm font-semibold text-white">Ir a mis pedidos</Link>
+        <Link href="/pedidos" className="mt-6 inline-block rounded-lg bg-[#243f8c] px-4 py-2 text-sm font-semibold text-white">Ir a mis pedidos</Link>
       </section>
     </main>
   );

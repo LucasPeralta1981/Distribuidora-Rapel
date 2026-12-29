@@ -176,7 +176,7 @@ function CargarProductoContenido() {
           <button
             type="button"
             onClick={() => { setModoMasivo((actual) => !actual); setMensaje(""); }}
-            className="min-h-11 rounded-lg border border-[#28499a] px-4 py-2 font-semibold text-[#28499a] transition hover:bg-blue-50"
+            className="min-h-11 rounded-lg border border-[#243f8c] px-4 py-2 font-semibold text-[#243f8c] transition hover:bg-blue-50"
           >
             {modoMasivo ? "Volver a carga individual" : "Importar desde una planilla"}
           </button>
@@ -196,7 +196,7 @@ function CargarProductoContenido() {
           <aside className="mb-5 rounded-lg border border-sky-200 bg-sky-50 p-4">
             <p className="font-semibold text-sky-950">Carga vinculada a {proveedorInicial}</p>
             <p className="mt-1 text-sm text-sky-900">Consultá el catálogo del proveedor y completá los datos del producto acá. Revisá precio, stock e imágenes antes de guardar.</p>
-            {sitioProveedor && <a href={sitioProveedor} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex font-semibold text-[#28499a] underline">Abrir sitio del proveedor en otra pestaña</a>}
+            {sitioProveedor && <a href={sitioProveedor} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex font-semibold text-[#243f8c] underline">Abrir sitio del proveedor en otra pestaña</a>}
           </aside>
         )}
 
@@ -371,7 +371,7 @@ function CargarProductoContenido() {
               className={`flex-1 py-3 px-4 rounded-lg font-semibold text-white transition ${
                 loading
                   ? "bg-gray-400 cursor-not-allowed"
-                  : "bg-[#28499a] hover:bg-[#1f3a7d]"
+                  : "bg-[#243f8c] hover:bg-[#1f3a7d]"
               }`}
             >
               {loading ? "Cargando…" : "Guardar producto"}
@@ -482,7 +482,7 @@ function ImportadorMasivo() {
         <h2 className="text-lg font-bold text-slate-900">Prepará tu planilla</h2>
         <p className="mt-2 text-sm text-slate-600">Usá CSV o Excel .xlsx, con hasta 2.000 productos y 4 MB. Completá código, nombre, categoría, precio minorista y stock. El precio mayorista por artículo es opcional; si queda vacío, se usa el minorista. También podés agregar proveedor. Si el SKU queda vacío, se usará el código.</p>
         <p className="mt-2 text-sm text-slate-600">Los productos repetidos se marcarán para evitar duplicados. Esta carga agrega productos nuevos; no modifica los que ya están en el catálogo.</p>
-        <button type="button" onClick={descargarPlantilla} className="mt-4 min-h-10 rounded-lg border border-[#28499a] px-4 py-2 text-sm font-semibold text-[#28499a] transition hover:bg-blue-50">
+        <button type="button" onClick={descargarPlantilla} className="mt-4 min-h-10 rounded-lg border border-[#243f8c] px-4 py-2 text-sm font-semibold text-[#243f8c] transition hover:bg-blue-50">
           Descargar plantilla CSV
         </button>
       </section>
@@ -502,7 +502,7 @@ function ImportadorMasivo() {
         {mensaje && <p role={mensaje.tipo === "error" ? "alert" : "status"} className={`mt-4 rounded-lg border p-3 text-sm ${mensaje.tipo === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-green-200 bg-green-50 text-green-800"}`}>{mensaje.texto}</p>}
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <button type="button" onClick={() => enviarArchivo("previsualizar")} disabled={!archivo || cargando} className="min-h-11 rounded-lg bg-[#28499a] px-5 py-2 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-slate-300">
+          <button type="button" onClick={() => enviarArchivo("previsualizar")} disabled={!archivo || cargando} className="min-h-11 rounded-lg bg-[#243f8c] px-5 py-2 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-slate-300">
             {cargando ? "Procesando…" : "Revisar archivo"}
           </button>
           <button type="button" onClick={() => enviarArchivo("importar")} disabled={!puedeImportar || cargando} className="min-h-11 rounded-lg bg-[#62c2df] px-5 py-2 font-semibold text-[#07101d] transition hover:bg-[#8ad8ed] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
@@ -513,7 +513,7 @@ function ImportadorMasivo() {
 
       {vistaPrevia && <>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 p-4"><strong className="block text-2xl text-[#28499a]">{vistaPrevia.total_filas}</strong><span className="text-sm text-slate-600">Filas leídas</span></div>
+          <div className="rounded-lg border border-slate-200 p-4"><strong className="block text-2xl text-[#243f8c]">{vistaPrevia.total_filas}</strong><span className="text-sm text-slate-600">Filas leídas</span></div>
           <div className="rounded-lg border border-green-200 p-4"><strong className="block text-2xl text-green-700">{productos.length}</strong><span className="text-sm text-slate-600">Listos para importar</span></div>
           <div className={`rounded-lg border p-4 ${errores.length ? "border-red-200" : "border-green-200"}`}><strong className={`block text-2xl ${errores.length ? "text-red-700" : "text-green-700"}`}>{errores.length}</strong><span className="text-sm text-slate-600">Observaciones</span></div>
         </div>

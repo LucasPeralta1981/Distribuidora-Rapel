@@ -37,7 +37,7 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
       <div className="flex flex-1 flex-col border-t border-slate-100 p-3">
         <p className="h-4 truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{marca}</p>
         <h3 className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-[13.5px] font-medium leading-5 text-slate-800">
-          <Link href={enlace} className="hover:text-[#28499a]">{producto.nombre}</Link>
+          <Link href={enlace} className="hover:text-[#243f8c]">{producto.nombre}</Link>
         </h3>
         <p className="mt-1 truncate text-[11px] text-slate-400">
           Cód. <span className="font-mono text-slate-500">{codigo || "s/d"}</span>
@@ -46,12 +46,12 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
         <div className="mt-auto pt-2">
           {consulta ? (
             <>
-              <p className="text-sm font-semibold text-[#28499a]">Consultar precio</p>
+              <p className="text-sm font-semibold text-[#243f8c]">Consultar precio</p>
               <PrecioSoloAdmin producto={producto} />
             </>
           ) : (
             <>
-              {producto.precio_tipo === "MAYORISTA" && <p className="text-[10px] font-semibold uppercase text-[#28499a]">Precio mayorista</p>}
+              {producto.precio_tipo === "MAYORISTA" && <p className="text-[10px] font-semibold uppercase text-[#243f8c]">Precio mayorista</p>}
               <p className="text-lg font-bold leading-6 text-slate-900">{formatearPrecio(producto.precio)}</p>
             </>
           )}

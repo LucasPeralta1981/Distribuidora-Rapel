@@ -96,7 +96,7 @@ function ResultadoPagoContenido() {
         <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-sm">
           <h1 className="text-2xl font-bold">No encontramos el pedido</h1>
           <p className="mt-3 text-gray-600">El enlace de resultado no incluye el identificador del pedido.</p>
-          <Link href="/pedidos" className="mt-6 inline-block rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white">
+          <Link href="/pedidos" className="mt-6 inline-block rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white">
             Ver mis pedidos
           </Link>
         </div>
@@ -126,7 +126,7 @@ function ResultadoPagoContenido() {
           </p>
           <button
             onClick={cargarPedido}
-            className="mt-6 rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
+            className="mt-6 rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]"
           >
             Reintentar
           </button>
@@ -199,7 +199,7 @@ function ResultadoPagoContenido() {
             </button>
             <Link
               href="/productos"
-              className="rounded-lg text-sm bg-[#28499a] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
+              className="rounded-lg text-sm bg-[#243f8c] px-5 py-2 text-center font-semibold text-white hover:bg-[#1f3a7d]"
             >
               Seguir comprando
             </Link>

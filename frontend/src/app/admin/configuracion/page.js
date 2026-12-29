@@ -110,7 +110,7 @@ function ConfigWhatsApp() {
       </div>
       <p className="mt-2 text-xs text-slate-500">
         Probar enlace:{" "}
-        <a href={enlaceWhatsAppA(datos.whatsapp_numero, datos.whatsapp_mensaje)} target="_blank" rel="noopener noreferrer" className="text-[#28499a] underline">
+        <a href={enlaceWhatsAppA(datos.whatsapp_numero, datos.whatsapp_mensaje)} target="_blank" rel="noopener noreferrer" className="text-[#243f8c] underline">
           {enlaceWhatsAppA(datos.whatsapp_numero)}
         </a>
       </p>

@@ -251,13 +251,13 @@ export default function AdminOfertasPage() {
       <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-[#28499a] sm:text-3xl">Ofertas del inicio</h1>
+            <h1 className="text-2xl font-bold text-[#243f8c] sm:text-3xl">Ofertas del inicio</h1>
             <p className="mt-1 text-sm text-slate-600">
               Placas de ofertas del día o de temporada, como tus estados de WhatsApp. Se muestran arriba de todo en el inicio. En cada placa podés cargar “Opciones de compra” (producto solo o combos) para que aparezca el botón Comprar.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => router.push("/admin/pedidos")} className="rounded-lg bg-[#28499a] px-4 py-2 font-semibold text-white hover:bg-[#1b3474]">
+            <button type="button" onClick={() => router.push("/admin/pedidos")} className="rounded-lg bg-[#243f8c] px-4 py-2 font-semibold text-white hover:bg-[#1b3474]">
               Pedidos
             </button>
             <button type="button" onClick={() => router.push("/admin/dashboard")} className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white hover:bg-blue-800">
@@ -297,7 +297,7 @@ export default function AdminOfertasPage() {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={elegirArchivo}
-              className="mt-3 block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#28499a] file:px-3 file:py-2 file:font-semibold file:text-white"
+              className="mt-3 block w-full text-sm text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#243f8c] file:px-3 file:py-2 file:font-semibold file:text-white"
             />
             <p className="mt-1 text-xs text-slate-500">JPG, PNG o WebP, hasta 4 MB.</p>
           </div>
@@ -331,7 +331,7 @@ export default function AdminOfertasPage() {
               <input type="checkbox" checked={formulario.activa} onChange={(e) => setFormulario({ ...formulario, activa: e.target.checked })} className="h-4 w-4" />
               Publicar ya (si la destildás, queda guardada pero oculta)
             </label>
-            <button type="submit" disabled={subiendo || sinRuta} className="rounded-lg bg-[#28499a] px-5 py-3 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 sm:col-span-2">
+            <button type="submit" disabled={subiendo || sinRuta} className="rounded-lg bg-[#243f8c] px-5 py-3 font-semibold text-white transition hover:bg-[#1b3474] disabled:cursor-not-allowed disabled:bg-gray-400 sm:col-span-2">
               {subiendo ? "Subiendo..." : "Publicar oferta"}
             </button>
           </div>
@@ -378,11 +378,11 @@ export default function AdminOfertasPage() {
                     />
                     <div className="flex flex-wrap gap-2">
                       {ediciones[oferta.id] && (
-                        <button type="button" disabled={ocupado} onClick={() => guardarEdicion(oferta)} className="rounded-lg bg-[#28499a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1b3474] disabled:bg-gray-400">
+                        <button type="button" disabled={ocupado} onClick={() => guardarEdicion(oferta)} className="rounded-lg bg-[#243f8c] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1b3474] disabled:bg-gray-400">
                           Guardar cambios
                         </button>
                       )}
-                      <button type="button" disabled={ocupado} onClick={() => actualizar(oferta, { activa: !oferta.activa }, oferta.activa ? "Oferta ocultada." : "Oferta publicada.")} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] hover:bg-blue-50 disabled:opacity-50">
+                      <button type="button" disabled={ocupado} onClick={() => actualizar(oferta, { activa: !oferta.activa }, oferta.activa ? "Oferta ocultada." : "Oferta publicada.")} className="rounded-lg border border-[#243f8c] px-3 py-2 text-sm font-semibold text-[#243f8c] hover:bg-blue-50 disabled:opacity-50">
                         {oferta.activa ? "Ocultar" : "Publicar"}
                       </button>
                       <button type="button" disabled={ocupado || indice === 0} onClick={() => mover(indice, -1)} aria-label="Subir en el orden" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40">

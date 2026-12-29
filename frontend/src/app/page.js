@@ -73,7 +73,7 @@ export default function Home() {
           sizes="100vw"
           className="-z-20 object-cover object-center"
         />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0d1b3d]/90 via-[#16306e]/70 to-[#28499a]/20" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0d1b3d]/90 via-[#16306e]/70 to-[#243f8c]/20" />
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-20 lg:py-24">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9fdcef]">R.A.P.E.L · Tandil</p>
@@ -84,7 +84,7 @@ export default function Home() {
               Todo lo que necesitás para tu vehículo, taller o empresa, con atención personalizada.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
-              <Link href="/productos" className="btn bg-white px-5 text-[#28499a] hover:bg-slate-100">
+              <Link href="/productos" className="btn bg-white px-5 text-[#243f8c] hover:bg-slate-100">
                 Ver productos <IconoFlecha className="h-4 w-4" />
               </Link>
               {configuracion.whatsapp_activo && (
@@ -116,14 +116,14 @@ export default function Home() {
           id="titulo-categorias"
           titulo="Categorías"
           bajada="Encontrá rápido lo que necesitás."
-          accion={<Link href="/productos" className="text-sm font-semibold text-[#28499a] hover:underline">Ver todo</Link>}
+          accion={<Link href="/productos" className="text-sm font-semibold text-[#243f8c] hover:underline">Ver todo</Link>}
         />
         <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3 lg:grid-cols-7">
           {CATEGORIAS.map((categoria) => (
             <li key={categoria.nombre}>
               <Link
                 href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`}
-                className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition hover:border-[#28499a]/40 hover:shadow-[0_6px_18px_rgba(15,23,42,0.08)]"
+                className="group flex h-full flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white transition hover:border-[#243f8c]/40 hover:shadow-[0_6px_18px_rgba(15,23,42,0.08)]"
               >
                 <span className="relative block aspect-[4/3] bg-white">
                   <Image
@@ -150,7 +150,7 @@ export default function Home() {
           id="titulo-destacados"
           titulo="Productos destacados"
           bajada="Una selección de nuestro catálogo."
-          accion={<Link href="/productos" className="text-sm font-semibold text-[#28499a] hover:underline">Ver todos</Link>}
+          accion={<Link href="/productos" className="text-sm font-semibold text-[#243f8c] hover:underline">Ver todos</Link>}
         />
         <div className="mt-5">
           {loading ? (

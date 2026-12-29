@@ -32,8 +32,8 @@ export default function AdminNav() {
     <header className="no-imprimir border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
         <Link href="/admin/dashboard" className="flex items-center gap-2">
-          <Image src="/rapel-isotipo.webp" alt="" width={28} height={30} className="h-7 w-auto" />
-          <span className="font-[family-name:var(--font-display)] text-sm font-extrabold tracking-[0.12em] text-[#28499a]">R.A.P.E.L</span>
+          <Image src="/rapel-isotipo.webp" alt="" width={28} height={28} className="h-7 w-auto" />
+          <span className="font-[family-name:var(--font-display)] text-sm font-extrabold tracking-[0.12em] text-[#243f8c]">R.A.P.E.L</span>
           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">ADMIN</span>
         </Link>
         <nav aria-label="Secciones del panel" className="-mx-1 flex flex-1 gap-1 overflow-x-auto text-[13px] [scrollbar-width:none]">
@@ -44,7 +44,7 @@ export default function AdminNav() {
                 key={href}
                 href={href}
                 aria-current={activo ? "page" : undefined}
-                className={`shrink-0 rounded-md px-2.5 py-1.5 font-medium ${activo ? "bg-[#eaf0fb] text-[#28499a]" : "text-slate-600 hover:bg-slate-100"}`}
+                className={`shrink-0 rounded-md px-2.5 py-1.5 font-medium ${activo ? "bg-[#eaf0fb] text-[#243f8c]" : "text-slate-600 hover:bg-slate-100"}`}
               >
                 {texto}
               </Link>

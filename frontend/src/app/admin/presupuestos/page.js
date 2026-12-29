@@ -296,11 +296,11 @@ function Presupuestos() {
 
         {/* DOCUMENTO IMPRIMIBLE */}
         <article className="tarjeta p-6 text-[13px] text-slate-800 sm:p-8 print:border-0 print:p-0 print:shadow-none" aria-label="Vista previa del documento">
-          <header className="flex items-start justify-between gap-4 border-b-2 border-[#28499a] pb-4">
+          <header className="flex items-start justify-between gap-4 border-b-2 border-[#243f8c] pb-4">
             <div className="flex items-center gap-3">
               <img src="/rapel-isotipo.webp" alt="" className="h-14 w-auto" />
               <div>
-                <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-[0.14em] text-[#28499a]">R.A.P.E.L</p>
+                <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-[0.14em] text-[#243f8c]">R.A.P.E.L</p>
                 <p className="text-xs text-slate-500">Repuestos, accesorios y herramientas</p>
                 <p className="text-xs text-slate-500">Tandil, Buenos Aires · WhatsApp {numeroLegible(configuracion.whatsapp_numero)}</p>
               </div>

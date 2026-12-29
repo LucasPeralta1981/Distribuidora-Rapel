@@ -149,7 +149,7 @@ export default function LoginPage() {
           <form onSubmit={handleCambiarPassword} className="mt-5 space-y-4">
             <div><label htmlFor="password-nueva" className="block text-sm font-medium text-slate-700">Nueva contraseña</label><CampoPassword id="password-nueva" required minLength={12} autoComplete="new-password" value={passwordNueva} onChange={(e) => setPasswordNueva(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
             <div><label htmlFor="password-repetir" className="block text-sm font-medium text-slate-700">Repetir contraseña</label><CampoPassword id="password-repetir" required minLength={12} autoComplete="new-password" value={confirmarPassword} onChange={(e) => setConfirmarPassword(e.target.value)} contenedorClassName="mt-1" className="w-full rounded-lg border border-slate-300 px-3 py-2" /></div>
-            <button className="w-full rounded-lg bg-[#28499a] px-4 py-3 font-semibold text-white hover:bg-[#1b3474]">Guardar y continuar</button>
+            <button className="w-full rounded-lg bg-[#243f8c] px-4 py-3 font-semibold text-white hover:bg-[#1b3474]">Guardar y continuar</button>
           </form>
         </section>
       </main>
@@ -215,7 +215,7 @@ export default function LoginPage() {
               type="checkbox"
               checked={recordar}
               onChange={(e) => setRecordar(e.target.checked)}
-              className="h-4 w-4 rounded border-gray-300 accent-[#28499a]"
+              className="h-4 w-4 rounded border-gray-300 accent-[#243f8c]"
             />
             Recordarme (guarda solo tu email en este dispositivo)
           </label>
@@ -226,7 +226,7 @@ export default function LoginPage() {
             className={`w-full py-2 px-4 rounded-lg text-sm font-semibold text-white transition ${
               loading
                 ? "bg-gray-400 cursor-not-allowed"
-                : "bg-[#28499a] hover:bg-[#1f3a7d]"
+                : "bg-[#243f8c] hover:bg-[#1f3a7d]"
             }`}
           >
             {loading ? "Ingresando..." : "Iniciar sesión"}
@@ -234,7 +234,7 @@ export default function LoginPage() {
 
           {RECUPERACION_HABILITADA && (
             <p className="text-center text-sm">
-              <Link href="/olvide-password" className="font-medium text-[#28499a] hover:underline">
+              <Link href="/olvide-password" className="font-medium text-[#243f8c] hover:underline">
                 ¿Olvidaste tu contraseña?
               </Link>
             </p>

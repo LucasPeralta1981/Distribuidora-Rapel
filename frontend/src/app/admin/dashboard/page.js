@@ -295,7 +295,7 @@ export default function AdminDashboard() {
           <h2 className="text-xl font-semibold mb-1">Productos cargados</h2>
           <p className="mb-4 text-sm text-gray-500">
             Últimos {Math.min(MUESTRA_PRODUCTOS, productos.length)} de {totalProductos.toLocaleString("es-AR")}. Para buscar y editar todos, usá{" "}
-            <Link href="/admin/productos" className="font-semibold text-[#28499a] underline">Productos y precios</Link>.
+            <Link href="/admin/productos" className="font-semibold text-[#243f8c] underline">Productos y precios</Link>.
           </p>
           {loading ? (
             <p>Cargando…</p>
@@ -321,7 +321,7 @@ export default function AdminDashboard() {
                       <td className="border p-2">
                         <div className="flex min-w-48 items-center gap-2">
                           <input type="number" min="0" step="0.01" aria-label={`Precio mayorista de ${p.nombre}`} placeholder="Usar minorista" value={p.precio_mayorista ?? ""} onChange={(e) => setProductos((actuales) => actuales.map((item) => item.codigo === p.codigo ? { ...item, precio_mayorista: e.target.value } : item))} className="w-32 rounded border p-2" />
-                          <button type="button" onClick={() => guardarPrecioMayorista(p)} disabled={creando} className="rounded bg-[#28499a] px-3 py-2 text-xs font-semibold text-white disabled:bg-gray-400">Guardar</button>
+                          <button type="button" onClick={() => guardarPrecioMayorista(p)} disabled={creando} className="rounded bg-[#243f8c] px-3 py-2 text-xs font-semibold text-white disabled:bg-gray-400">Guardar</button>
                         </div>
                       </td>
                       <td className="border p-2">{p.stock}</td>

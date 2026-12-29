@@ -45,7 +45,7 @@ function SugerenciaTienda({ producto }) {
       <span className="shrink-0 text-right">
         {precio.tipo === "consulta" ? (
           <>
-            <span className="block text-[13px] font-semibold text-[#28499a]">Consultar</span>
+            <span className="block text-[13px] font-semibold text-[#243f8c]">Consultar</span>
             <PrecioSoloAdmin producto={producto} variante="sugerencia" />
           </>
         ) : (
@@ -53,7 +53,7 @@ function SugerenciaTienda({ producto }) {
         )}
         {disp.tipo === "pedido" && <span className="block text-[10px] font-semibold text-sky-700">A pedido</span>}
         {disp.tipo === "sin" && precio.tipo !== "consulta" && <span className="block text-[10px] text-slate-400">Sin stock</span>}
-        {precio.mayorista && <span className="block text-[10px] font-semibold uppercase text-[#28499a]">Mayorista</span>}
+        {precio.mayorista && <span className="block text-[10px] font-semibold uppercase text-[#243f8c]">Mayorista</span>}
       </span>
     </div>
   );
@@ -80,8 +80,8 @@ export default function BuscadorTienda({ inicial = "" }) {
       className="col-span-2 md:order-2 md:col-span-1"
     >
       <label htmlFor="buscador-tienda" className="sr-only">Buscar productos por nombre, marca o código</label>
-      <div className="group relative rounded-full border border-slate-200 bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition focus-within:border-[#28499a] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(40,73,154,0.12)]">
-        <IconoLupa className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 group-focus-within:text-[#28499a]" />
+      <div className="group relative rounded-full border border-slate-200 bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition focus-within:border-[#243f8c] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(40,73,154,0.12)]">
+        <IconoLupa className="pointer-events-none absolute left-3.5 top-1/2 z-10 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 group-focus-within:text-[#243f8c]" />
         <Autocompletar
           id="buscador-tienda"
           valor={texto}
@@ -99,7 +99,7 @@ export default function BuscadorTienda({ inicial = "" }) {
           pie={(termino) => (
             <Link
               href={`/productos?buscar=${encodeURIComponent(termino)}`}
-              className="block px-3 py-2 text-center text-[13px] font-semibold text-[#28499a] hover:bg-slate-50"
+              className="block px-3 py-2 text-center text-[13px] font-semibold text-[#243f8c] hover:bg-slate-50"
             >
               Ver todos los resultados para “{termino}”
             </Link>

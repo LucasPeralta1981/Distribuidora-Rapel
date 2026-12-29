@@ -214,7 +214,7 @@ function PedirAProveedor() {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 print:max-w-none print:p-0">
       <div className="no-imprimir flex flex-wrap items-end justify-between gap-3">
         <div>
-          <a href="/admin/pedidos" className="text-sm text-[#28499a] hover:underline">← Volver a pedidos</a>
+          <a href="/admin/pedidos" className="text-sm text-[#243f8c] hover:underline">← Volver a pedidos</a>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Pedir a proveedor</h1>
           <p className="mt-1 text-sm text-slate-500">
             Pedido #{pedidoId || "—"}{info?.cliente_email ? ` · ${info.cliente_email}` : ""}{info?.estado ? ` · ${String(info.estado).toLowerCase()}` : ""}.
@@ -265,7 +265,7 @@ function PedirAProveedor() {
                   return (
                     <tr key={`${r.codigo}-${i}`} className={r.incluido ? "" : "opacity-60"}>
                       <td className="px-3 py-2 align-top">
-                        <input type="checkbox" checked={r.incluido} onChange={(e) => cambiar(i, { incluido: e.target.checked })} className="h-4 w-4 accent-[#28499a]" aria-label={`Pedir ${r.nombre}`} />
+                        <input type="checkbox" checked={r.incluido} onChange={(e) => cambiar(i, { incluido: e.target.checked })} className="h-4 w-4 accent-[#243f8c]" aria-label={`Pedir ${r.nombre}`} />
                       </td>
                       <td className="px-3 py-2 align-top">
                         <p className="font-medium text-slate-900">{r.nombre || r.codigo}</p>
@@ -317,7 +317,7 @@ function PedirAProveedor() {
               <textarea rows={2} value={notaGeneral} maxLength={1000} onChange={(e) => { setNotaGeneral(e.target.value); setGuardadas(null); }} className="campo text-sm" placeholder="Ej.: retiro el lunes, facturar a R.A.P.E.L" />
             </label>
             <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={conCostos} onChange={(e) => setConCostos(e.target.checked)} className="h-4 w-4 accent-[#28499a]" />
+              <input type="checkbox" checked={conCostos} onChange={(e) => setConCostos(e.target.checked)} className="h-4 w-4 accent-[#243f8c]" />
               Mostrar costos en la nota y el mensaje
             </label>
           </section>
@@ -353,11 +353,11 @@ function PedirAProveedor() {
                     {!grupo.telefono && <span className="text-xs text-slate-500">Este proveedor no tiene teléfono cargado.</span>}
                   </div>
                   <article className="tarjeta p-6 text-[13px] text-slate-800 sm:p-8 print:border-0 print:p-0 print:shadow-none" aria-label={`Nota de pedido a ${grupo.proveedor}`}>
-                    <header className="flex items-start justify-between gap-4 border-b-2 border-[#28499a] pb-4">
+                    <header className="flex items-start justify-between gap-4 border-b-2 border-[#243f8c] pb-4">
                       <div className="flex items-center gap-3">
                         <img src="/rapel-isotipo.webp" alt="" className="h-14 w-auto" />
                         <div>
-                          <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-[0.14em] text-[#28499a]">R.A.P.E.L</p>
+                          <p className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-[0.14em] text-[#243f8c]">R.A.P.E.L</p>
                           <p className="text-xs text-slate-500">Repuestos, accesorios y herramientas</p>
                           <p className="text-xs text-slate-500">Tandil, Buenos Aires · WhatsApp {numeroLegible(configuracion.whatsapp_numero)}</p>
                         </div>

@@ -212,13 +212,13 @@ export default function OpcionesCompraAdmin({ oferta, solicitud, alGuardar, desh
 
           <div className="flex flex-wrap gap-2">
             {opciones.length < MAXIMO_OPCIONES && (
-              <button type="button" onClick={agregarOpcion} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] hover:bg-blue-50">
+              <button type="button" onClick={agregarOpcion} className="rounded-lg border border-[#243f8c] px-3 py-2 text-sm font-semibold text-[#243f8c] hover:bg-blue-50">
                 + Agregar opción
               </button>
             )}
             {cambiado && (
               <>
-                <button type="button" onClick={guardar} disabled={guardando || deshabilitado} className="rounded-lg bg-[#28499a] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1b3474] disabled:bg-gray-400">
+                <button type="button" onClick={guardar} disabled={guardando || deshabilitado} className="rounded-lg bg-[#243f8c] px-3 py-2 text-sm font-semibold text-white hover:bg-[#1b3474] disabled:bg-gray-400">
                   {guardando ? "Guardando…" : "Guardar opciones"}
                 </button>
                 <button type="button" onClick={descartar} disabled={guardando} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">

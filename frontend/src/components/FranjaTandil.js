@@ -30,7 +30,7 @@ export default function FranjaTandil() {
         <div aria-hidden="true" className="absolute inset-0 -z-10 hidden bg-gradient-to-r from-white/95 via-white/60 to-white/0 sm:block" />
 
         <div className="px-5 pb-6 pt-1 sm:max-w-[34rem] sm:px-10 sm:py-12">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#28499a]">Soluciones para su actividad</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#243f8c]">Soluciones para su actividad</p>
           <h2 id="titulo-tandil" className="mt-2 text-2xl font-extrabold text-slate-900 sm:text-3xl">
             Llegamos a Tandil
           </h2>

@@ -21,8 +21,8 @@ export default function PiePagina() {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm sm:px-6 md:grid-cols-[1.3fr_1fr_1fr]">
         <div>
           <div className="flex items-center gap-2.5">
-            <Image src="/rapel-isotipo.webp" alt="" width={36} height={38} className="h-9 w-auto" />
-            <span className="font-[family-name:var(--font-display)] text-lg font-extrabold tracking-[0.12em] text-[#28499a]">R.A.P.E.L</span>
+            <Image src="/rapel-isotipo.webp" alt="" width={36} height={36} className="h-9 w-auto" />
+            <span className="font-[family-name:var(--font-display)] text-lg font-extrabold tracking-[0.12em] text-[#243f8c]">R.A.P.E.L</span>
           </div>
           <p className="mt-3 max-w-sm text-slate-600">
             Repuestos, accesorios y herramientas. Herramientas EMTOP, lubricantes, neumáticos y más.
@@ -34,7 +34,7 @@ export default function PiePagina() {
           <ul className="mt-3 space-y-1.5">
             {CATEGORIAS.map((categoria) => (
               <li key={categoria.nombre}>
-                <Link href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`} className="text-slate-700 hover:text-[#28499a]">
+                <Link href={`/productos?categoria=${encodeURIComponent(categoria.nombre)}`} className="text-slate-700 hover:text-[#243f8c]">
                   {categoria.nombre}
                 </Link>
               </li>
@@ -45,12 +45,12 @@ export default function PiePagina() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Atención</h2>
           <ul className="mt-3 space-y-1.5">
             <li>
-              <a href={enlaceWhatsAppA(configuracion.whatsapp_numero, configuracion.whatsapp_mensaje)} target="_blank" rel="noopener noreferrer" className="text-slate-700 hover:text-[#28499a]">
+              <a href={enlaceWhatsAppA(configuracion.whatsapp_numero, configuracion.whatsapp_mensaje)} target="_blank" rel="noopener noreferrer" className="text-slate-700 hover:text-[#243f8c]">
                 WhatsApp {numeroLegible(configuracion.whatsapp_numero)}
               </a>
             </li>
-            <li><Link href="/pedidos" className="text-slate-700 hover:text-[#28499a]">Mis pedidos</Link></li>
-            <li><Link href="/login" className="text-slate-700 hover:text-[#28499a]">Ingresar a mi cuenta</Link></li>
+            <li><Link href="/pedidos" className="text-slate-700 hover:text-[#243f8c]">Mis pedidos</Link></li>
+            <li><Link href="/login" className="text-slate-700 hover:text-[#243f8c]">Ingresar a mi cuenta</Link></li>
           </ul>
         </div>
       </div>

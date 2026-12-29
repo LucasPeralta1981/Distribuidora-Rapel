@@ -255,7 +255,7 @@ export default function AdminProductosPage() {
             <option value="consulta">Solo consulta</option>
           </select>
           <label className="flex items-center gap-1.5 text-xs text-slate-600">
-            <input type="checkbox" checked={filtros.sin_sku} onChange={cambiarFiltro("sin_sku")} className="h-4 w-4 accent-[#28499a]" /> Sin SKU
+            <input type="checkbox" checked={filtros.sin_sku} onChange={cambiarFiltro("sin_sku")} className="h-4 w-4 accent-[#243f8c]" /> Sin SKU
           </label>
           <p className="ml-auto text-xs text-slate-500">
             {cargando
@@ -843,9 +843,9 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
         </div>
 
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.venta_habilitada} onChange={cambia("venta_habilitada")} className="h-4 w-4 accent-[#28499a]" /> Venta habilitada (si no, solo consulta)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.a_pedido} onChange={cambia("a_pedido")} className="h-4 w-4 accent-[#28499a]" /> A pedido (se vende sin stock)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.destacado} onChange={cambia("destacado")} className="h-4 w-4 accent-[#28499a]" /> Destacado en el inicio</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.venta_habilitada} onChange={cambia("venta_habilitada")} className="h-4 w-4 accent-[#243f8c]" /> Venta habilitada (si no, solo consulta)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.a_pedido} onChange={cambia("a_pedido")} className="h-4 w-4 accent-[#243f8c]" /> A pedido (se vende sin stock)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.destacado} onChange={cambia("destacado")} className="h-4 w-4 accent-[#243f8c]" /> Destacado en el inicio</label>
         </div>
 
         <fieldset className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">

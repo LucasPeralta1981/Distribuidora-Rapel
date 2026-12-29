@@ -49,7 +49,7 @@ export default function OlvidePasswordPage() {
               Email
               <input type="email" required autoComplete="email" autoCapitalize="none" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="tu@email.com" />
             </label>
-            <button disabled={enviando} className="w-full rounded-lg bg-[#28499a] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f3a7d] disabled:bg-gray-400">
+            <button disabled={enviando} className="w-full rounded-lg bg-[#243f8c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1f3a7d] disabled:bg-gray-400">
               {enviando ? "Enviando…" : "Enviarme el enlace"}
             </button>
           </form>

@@ -72,7 +72,7 @@ export default function RegistroPage() {
           <p role="status" className="mt-3 text-gray-600">
             Tu cuenta de R.A.P.E.L ya está lista. Iniciá sesión para continuar.
           </p>
-          <Link href="/login" className="mt-6 inline-block w-full rounded-lg text-sm bg-[#28499a] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]">
+          <Link href="/login" className="mt-6 inline-block w-full rounded-lg text-sm bg-[#243f8c] px-5 py-2 font-semibold text-white hover:bg-[#1f3a7d]">
             Iniciar sesión
           </Link>
           <Link href="/" className="mt-4 inline-block text-sm font-semibold text-gray-600 hover:text-black">
@@ -180,7 +180,7 @@ export default function RegistroPage() {
             className={`w-full py-2 px-4 rounded-lg text-sm font-semibold text-white transition ${
               loading
                 ? "bg-gray-400 cursor-not-allowed"
-                : "bg-[#28499a] hover:bg-[#1f3a7d]"
+                : "bg-[#243f8c] hover:bg-[#1f3a7d]"
             }`}
           >
             {loading ? "Registrando..." : "Registrarse"}

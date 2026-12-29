@@ -186,7 +186,7 @@ export default function ProveedoresPage() {
                   <tbody>
                     {diferencias.map((o) => (
                       <tr key={o._id} className="border-b border-slate-100">
-                        <td className="py-1.5"><Link className="text-[#28499a] underline" href={`/admin/comparador?codigo=${encodeURIComponent(o.producto_codigo)}`}>{o.producto_codigo}</Link></td>
+                        <td className="py-1.5"><Link className="text-[#243f8c] underline" href={`/admin/comparador?codigo=${encodeURIComponent(o.producto_codigo)}`}>{o.producto_codigo}</Link></td>
                         <td>{o.sku_proveedor}</td>
                         <td className="text-right">{pesos(o.sync?.precio_base_actual)}</td>
                         <td className="text-right">{pesos(o.sync?.precio_base_sugerido)}</td>

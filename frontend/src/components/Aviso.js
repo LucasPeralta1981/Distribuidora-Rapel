@@ -20,7 +20,7 @@ export default function Aviso({ aviso, onCerrar }) {
       <div className="flex-1">
         <p>{aviso.texto}</p>
         {aviso.enlace && (
-          <Link href={aviso.enlace.href} className="mt-1 inline-block font-semibold text-[#28499a] hover:underline">
+          <Link href={aviso.enlace.href} className="mt-1 inline-block font-semibold text-[#243f8c] hover:underline">
             {aviso.enlace.texto}
           </Link>
         )}

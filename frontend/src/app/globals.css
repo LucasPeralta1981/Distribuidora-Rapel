@@ -5,7 +5,7 @@
   --fondo: #f5f7fa;
   --background: #f5f7fa;
   --foreground: #1e293b;
-  --rapel-azul: #28499a;
+  --rapel-azul: #243f8c;
   --rapel-azul-oscuro: #1f3a7d;
   --rapel-azul-suave: #eaf0fb;
   --rapel-celeste: #62c2df;
@@ -15,7 +15,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-marca: #28499a;
+  --color-marca: #243f8c;
   --color-marca-oscuro: #1f3a7d;
   --color-marca-suave: #eaf0fb;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
