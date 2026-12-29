@@ -64,3 +64,25 @@ export function colorEstadoPedido(estado) {
     default: return "bg-gray-100 text-gray-800 border-gray-300";
   }
 }
+
+// Devolución de un pedido ya cobrado (PUT /admin/pedido/{id}/devolver).
+// "Cancelar" no sirve para pedidos pagados (el servidor responde 409); el
+// botón "Devolver" aparece sólo cuando el pago está APROBADO.
+export const MOTIVO_DEVOLUCION_MINIMO = 5;
+
+export function puedeDevolver(pedido) {
+  return normalizar(pedido?.estado_pago) === "APROBADO";
+}
+
+export function esPagoDevuelto(pedido) {
+  return normalizar(pedido?.estado_pago) === "DEVUELTO";
+}
+
+// Arma el cuerpo de la devolución o devuelve { error } si el motivo no alcanza.
+export function cuerpoDevolucion(motivo, devolverStock) {
+  const texto = String(motivo ?? "").trim();
+  if (texto.length < MOTIVO_DEVOLUCION_MINIMO) {
+    return { error: `Indicá el motivo de la devolución (mínimo ${MOTIVO_DEVOLUCION_MINIMO} caracteres).` };
+  }
+  return { cuerpo: { motivo: texto, devolver_stock: Boolean(devolverStock) } };
+}

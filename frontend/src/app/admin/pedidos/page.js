@@ -8,9 +8,12 @@ import { BuscadorProducto, BuscadorProveedor } from "../../../components/Buscado
 import {
   colorEstadoPedido,
   combinarParaPreparar,
+  cuerpoDevolucion,
   esPagadoParaPreparar,
+  esPagoDevuelto,
   esParaPreparar,
   ordenarParaPreparar,
+  puedeDevolver,
   textoEstadoPedido,
 } from "../../../lib/pedidosAdmin.mjs";
 import { leerMarcasLocales, rutaPedirAProveedor, tienePedidoAProveedor } from "../../../lib/pedidoProveedor.mjs";
@@ -197,6 +200,49 @@ export default function AdminPedidosPage() {
   };
 
 
+  // Devolución de un pedido ya cobrado: el admin ya devolvió el dinero por
+  // fuera (Mercado Pago, banco o efectivo); acá queda registrado, el pedido
+  // pasa a CANCELADO con pago DEVUELTO y, si se elige, el stock vuelve.
+  const devolverPedido = async (pedido) => {
+    const pedidoId = pedido._id;
+    const motivo = window.prompt(`Devolución del pedido #${pedidoId}.\nMotivo (obligatorio, queda en Auditoría):`);
+    if (motivo === null) return;
+    const armado = cuerpoDevolucion(motivo, true);
+    if (armado.error) {
+      setMensaje({ tipo: "error", texto: armado.error });
+      return;
+    }
+    const reponerStock = window.confirm(
+      "¿Vuelven los productos al stock?\n\nAceptar: sí, se reponen (mercadería devuelta o no entregada).\nCancelar: no se reponen (por ejemplo, producto dañado)."
+    );
+    const total = Number(pedido.total || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const confirmado = window.confirm(
+      `¿Confirmás la devolución del pedido #${pedidoId} por $${total}?\n\n` +
+      `• El pedido queda CANCELADO y el pago como DEVUELTO.\n` +
+      `• Stock: ${reponerStock ? "se repone" : "NO se repone"}.\n` +
+      `• Esto no devuelve el dinero: hacelo vos desde Mercado Pago, el banco o en efectivo.\n\nNo se puede deshacer.`
+    );
+    if (!confirmado) return;
+    setPedidoEnProceso(pedidoId);
+    setMensaje(null);
+    try {
+      const datos = await solicitudAdmin(`/admin/pedido/${pedidoId}/devolver`, {
+        method: "PUT",
+        body: JSON.stringify(cuerpoDevolucion(motivo, reponerStock).cuerpo),
+      });
+      await cargarPedidos(filtro);
+      const avisos = Array.isArray(datos.avisos) ? datos.avisos : [];
+      setMensaje({
+        tipo: "exito",
+        texto: [datos.ya_devuelto ? "El pedido ya figuraba como devuelto." : "Devolución registrada.", ...avisos].join(" "),
+      });
+    } catch (err) {
+      setMensaje({ tipo: "error", texto: err.message || "No se pudo registrar la devolución." });
+    } finally {
+      setPedidoEnProceso("");
+    }
+  };
+
   // Formatear estado y color para mostrar en la tabla
   const obtenerEstadoTexto = textoEstadoPedido;
   const obtenerColorEstado = colorEstadoPedido;
@@ -320,6 +366,11 @@ export default function AdminPedidosPage() {
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full border ${obtenerColorEstado(pedido.estado)}`}>
                           {obtenerEstadoTexto(pedido.estado)}
                         </span>
+                        {esPagoDevuelto(pedido) && (
+                          <span className="ml-1 inline-flex rounded-full border border-red-300 bg-red-50 px-2 text-xs font-semibold leading-5 text-red-700">
+                            Pago devuelto
+                          </span>
+                        )}
                         {tienePedidoAProveedor(pedido, marcasProveedor) && (
                           <a href={rutaPedirAProveedor(pedido._id)} title={(pedido.ordenes_compra || []).map((o) => `${o.numero} · ${o.proveedor}`).join(" | ") || "Nota al proveedor generada"} className="ml-1 inline-flex rounded-full border border-indigo-300 bg-indigo-50 px-2 text-xs font-semibold leading-5 text-indigo-800">
                             Pedido a proveedor ✓
@@ -432,6 +483,17 @@ export default function AdminPedidosPage() {
                           >
                             Seriales
                           </a>
+                        )}
+                        {puedeDevolver(pedido) && (
+                          <button
+                            type="button"
+                            onClick={() => devolverPedido(pedido)}
+                            disabled={pedidoEnProceso === pedido._id}
+                            title="Registrar la devolución de un pedido ya pagado (pide motivo y si se repone el stock)"
+                            className="text-red-700 hover:text-red-900 font-medium border border-red-700 px-2 py-1 rounded hover:bg-red-50 transition"
+                          >
+                            Devolver
+                          </button>
                         )}
                         {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
                           <button 

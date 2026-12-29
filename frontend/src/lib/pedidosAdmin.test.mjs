@@ -40,3 +40,21 @@ test("combina listados sin repetir y descarta los que no se preparan", () => {
   assert.deepEqual(combinarParaPreparar(pendientes, todos).map((p) => p._id), ["6b32b0593182c8ed0953ff0b", "1"]);
   assert.deepEqual(combinarParaPreparar(null, {}), []);
 });
+
+test("Devolver: sólo pedidos con pago aprobado", async () => {
+  const { puedeDevolver, esPagoDevuelto } = await import("./pedidosAdmin.mjs");
+  assert.equal(puedeDevolver({ estado: "PAGADO", estado_pago: "APROBADO" }), true);
+  assert.equal(puedeDevolver({ estado: "ENTREGADO", estado_pago: "aprobado" }), true);
+  assert.equal(puedeDevolver({ estado: "PENDIENTE", estado_pago: "PENDIENTE" }), false);
+  assert.equal(puedeDevolver({ estado: "CANCELADO", estado_pago: "DEVUELTO" }), false);
+  assert.equal(puedeDevolver(null), false);
+  assert.equal(esPagoDevuelto({ estado_pago: "DEVUELTO" }), true);
+});
+
+test("Devolver: motivo obligatorio y si repone stock", async () => {
+  const { cuerpoDevolucion } = await import("./pedidosAdmin.mjs");
+  assert.ok(cuerpoDevolucion("  ab ", true).error);
+  assert.ok(cuerpoDevolucion(null, true).error);
+  assert.deepEqual(cuerpoDevolucion("  Cliente arrepentido ", true).cuerpo, { motivo: "Cliente arrepentido", devolver_stock: true });
+  assert.deepEqual(cuerpoDevolucion("Producto dañado", false).cuerpo, { motivo: "Producto dañado", devolver_stock: false });
+});

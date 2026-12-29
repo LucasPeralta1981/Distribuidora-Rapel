@@ -648,7 +648,7 @@ export default function CarritoPage() {
                           maxLength={40}
                           className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm uppercase"
                         />
-                        <button type="submit" disabled={procesando || !codigoCupon.trim()} className="rounded-lg border border-[#28499a] px-3 py-2 text-sm font-semibold text-[#28499a] disabled:opacity-50">
+                        <button type="submit" disabled={procesando || !codigoCupon.trim()} className="rounded-lg border border-[#243f8c] px-3 py-2 text-sm font-semibold text-[#243f8c] disabled:opacity-50">
                           Aplicar
                         </button>
                       </form>
