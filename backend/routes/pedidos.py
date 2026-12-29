@@ -28,7 +28,7 @@ from services.security_service import (
 from services.pedido_service import devolver_stock_pedido
 from services.precio_service import precio_para_usuario, desglosar_iva_incluido
 from services.descuento_service import calcular_linea, descuentos_vigentes
-from services import combo_service, medios_pago_service, seguridad_service
+from services import combo_service, estado_pedido_service, medios_pago_service, seguridad_service
 from services.seguridad_service import CHECKOUT_POR_USUARIO
 
 MEDIOS_LEGADOS = {"EFECTIVO": "EFECTIVO", "MERCADOPAGO": "MERCADOPAGO", "MERCADO_PAGO": "MERCADOPAGO",
@@ -548,43 +548,7 @@ def cambiar_estado(
             )
         )
 
-    try:
-
-        resultado = db.pedidos.update_one(
-            {
-                "_id": ObjectId(
-                    pedido_id
-                )
-            },
-            {
-                "$set": {
-                    "estado": estado
-                }
-            }
-        )
-
-    except HTTPException:
-        raise
-    except Exception:
-
-        raise HTTPException(
-            status_code=400,
-            detail="ID de pedido inválido"
-        )
-
-    if resultado.matched_count == 0:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Pedido no encontrado"
-        )
-
-    return {
-
-        "ok": True,
-
-        "estado": estado
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, estado, _, permitir_retroceso=True)
 
 
 # ==========================================
@@ -594,45 +558,9 @@ def cambiar_estado(
 @router.put("/{pedido_id}/preparar")
 def preparar_pedido(
     pedido_id: str,
-    _: dict = Depends(verificar_admin)
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    try:
-
-        resultado = db.pedidos.update_one(
-
-            {
-                "_id": ObjectId(
-                    pedido_id
-                )
-            },
-
-            {
-                "$set": {
-                    "estado":
-                    "PREPARANDO"
-                }
-            }
-        )
-
-    except Exception:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Pedido inválido"
-        )
-
-    if resultado.matched_count == 0:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Pedido no encontrado"
-        )
-
-    return {
-        "ok": True,
-        "estado": "PREPARANDO"
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, "PREPARANDO", usuario)
 
 
 # ==========================================
@@ -642,45 +570,9 @@ def preparar_pedido(
 @router.put("/{pedido_id}/despachar")
 def despachar_pedido(
     pedido_id: str,
-    _: dict = Depends(verificar_admin)
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    try:
-
-        resultado = db.pedidos.update_one(
-
-            {
-                "_id": ObjectId(
-                    pedido_id
-                )
-            },
-
-            {
-                "$set": {
-                    "estado":
-                    "DESPACHADO"
-                }
-            }
-        )
-
-    except Exception:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Pedido inválido"
-        )
-
-    if resultado.matched_count == 0:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Pedido no encontrado"
-        )
-
-    return {
-        "ok": True,
-        "estado": "DESPACHADO"
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, "DESPACHADO", usuario)
 
 
 # ==========================================
@@ -690,45 +582,9 @@ def despachar_pedido(
 @router.put("/{pedido_id}/entregar")
 def entregar_pedido(
     pedido_id: str,
-    _: dict = Depends(verificar_admin)
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    try:
-
-        resultado = db.pedidos.update_one(
-
-            {
-                "_id": ObjectId(
-                    pedido_id
-                )
-            },
-
-            {
-                "$set": {
-                    "estado":
-                    "ENTREGADO"
-                }
-            }
-        )
-
-    except Exception:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Pedido inválido"
-        )
-
-    if resultado.matched_count == 0:
-
-        raise HTTPException(
-            status_code=404,
-            detail="Pedido no encontrado"
-        )
-
-    return {
-        "ok": True,
-        "estado": "ENTREGADO"
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, "ENTREGADO", usuario)
 
 
 # ==========================================

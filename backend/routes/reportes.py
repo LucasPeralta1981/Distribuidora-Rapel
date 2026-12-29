@@ -8,6 +8,7 @@ from services.pago_service import (
     listar_pagos
 )
 from services.security_service import verificar_admin
+from routes.admin import contar_stock_critico, es_stock_critico, filtro_stock_critico
 
 router = APIRouter(
     prefix="/reportes",
@@ -22,45 +23,16 @@ router = APIRouter(
 
 @router.get("/dashboard")
 def dashboard():
-
-    pedidos = list(
-        db.pedidos.find()
-    )
-
-    productos = list(
-        db.productos.find()
-    )
-
-    clientes = list(
-        db.clientes.find()
-    )
-
+    # Cuenta en la base en lugar de traer los ~34.000 productos a memoria.
     facturacion = 0
-
-    for pedido in pedidos:
-
-        if pedido.get(
-            "estado_pago"
-        ) == "APROBADO":
-
-            facturacion += pedido.get(
-                "total",
-                0
-            )
+    for pedido in db.pedidos.find({"estado_pago": "APROBADO"}, {"total": 1}):
+        facturacion += pedido.get("total", 0) or 0
 
     return {
-
-        "productos":
-        len(productos),
-
-        "clientes":
-        len(clientes),
-
-        "pedidos":
-        len(pedidos),
-
-        "facturacion":
-        facturacion
+        "productos": db.productos.count_documents({}),
+        "clientes": db.clientes.count_documents({}),
+        "pedidos": db.pedidos.count_documents({}),
+        "facturacion": facturacion,
     }
 
 
@@ -123,42 +95,20 @@ def productos_mas_vendidos():
 
 @router.get("/stock-critico")
 def stock_critico():
-
-    productos = list(
-        db.productos.find()
-    )
-
+    # Solo productos activos con stock mínimo cargado (antes devolvía ~3,7 MB:
+    # todo el catálogo "a pedido" con stock 0 y mínimo 0).
     resultado = []
-
-    for producto in productos:
-
-        stock = producto.get(
-            "stock",
-            0
-        )
-
-        stock_minimo = producto.get(
-            "stock_minimo",
-            0
-        )
-
-        if stock <= stock_minimo:
-
+    for producto in db.productos.find(
+        filtro_stock_critico(),
+        {"codigo": 1, "nombre": 1, "stock": 1, "stock_minimo": 1},
+    ):
+        if es_stock_critico(producto):
             resultado.append({
-
-                "codigo":
-                producto["codigo"],
-
-                "nombre":
-                producto["nombre"],
-
-                "stock":
-                stock,
-
-                "stock_minimo":
-                stock_minimo
+                "codigo": producto.get("codigo", ""),
+                "nombre": producto.get("nombre", ""),
+                "stock": producto.get("stock", 0),
+                "stock_minimo": producto.get("stock_minimo", 0),
             })
-
     return resultado
 
 
@@ -480,64 +430,25 @@ def categorias_mas_vendidas():
 
 @router.get("/inventario")
 def inventario():
-
-    productos = list(
-        db.productos.find()
-    )
-
+    # Proyección mínima: antes traía los documentos completos (~1,7 s).
+    productos = 0
     stock_total = 0
-
-    stock_critico = 0
-
     sin_stock = 0
-
     valor_inventario = 0
-
-    for producto in productos:
-
-        stock = producto.get(
-            "stock",
-            0
-        )
-
-        precio = producto.get(
-            "precio",
-            0
-        )
-
+    for producto in db.productos.find({}, {"stock": 1, "precio": 1}):
+        productos += 1
+        stock = producto.get("stock", 0) or 0
         stock_total += stock
-
-        valor_inventario += (
-            stock * precio
-        )
-
+        valor_inventario += stock * (producto.get("precio", 0) or 0)
         if stock == 0:
-
             sin_stock += 1
 
-        if stock <= producto.get(
-            "stock_minimo",
-            0
-        ):
-
-            stock_critico += 1
-
     return {
-
-        "productos":
-        len(productos),
-
-        "stock_total":
-        stock_total,
-
-        "stock_critico":
-        stock_critico,
-
-        "sin_stock":
-        sin_stock,
-
-        "valor_inventario":
-        valor_inventario
+        "productos": productos,
+        "stock_total": stock_total,
+        "stock_critico": contar_stock_critico(db),
+        "sin_stock": sin_stock,
+        "valor_inventario": valor_inventario,
     }
 
 # ==========================================

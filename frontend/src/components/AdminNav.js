@@ -36,7 +36,7 @@ export default function AdminNav() {
           <span className="font-[family-name:var(--font-display)] text-sm font-extrabold tracking-[0.12em] text-[#243f8c]">R.A.P.E.L</span>
           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">ADMIN</span>
         </Link>
-        <nav aria-label="Secciones del panel" className="-mx-1 flex flex-1 gap-1 overflow-x-auto text-[13px] [scrollbar-width:none]">
+        <nav aria-label="Secciones del panel" className="-mx-1 flex flex-1 gap-1 overflow-x-auto text-[13px] [scrollbar-width:none] lg:flex-wrap lg:overflow-visible">
           {SECCIONES.map(([href, texto]) => {
             const activo = pathname.startsWith(href);
             return (

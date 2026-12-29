@@ -8,7 +8,7 @@ from services.factura_service import crear_factura
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 
-from services import auditoria_service, aviso_venta_service, medios_pago_service
+from services import auditoria_service, aviso_venta_service, estado_pedido_service, medios_pago_service
 
 
 class RegistrarPago(BaseModel):
@@ -36,6 +36,28 @@ router = APIRouter(
 # DASHBOARD
 # ==========================================
 
+def filtro_stock_critico():
+    """Productos activos a los que se les cargó un stock mínimo (> 0).
+
+    Antes contaba todo producto con stock <= stock_minimo: como el catálogo se
+    vende "a pedido" con stock 0 y mínimo 0, daba ~34.500 (todo el catálogo).
+    """
+    return {"activo": {"$ne": False}, "stock_minimo": {"$gt": 0}}
+
+
+def es_stock_critico(producto) -> bool:
+    try:
+        return float(producto.get("stock") or 0) <= float(producto.get("stock_minimo") or 0)
+    except (TypeError, ValueError):
+        return False
+
+
+def contar_stock_critico(database) -> int:
+    return sum(
+        1 for producto in database.productos.find(filtro_stock_critico(), {"stock": 1, "stock_minimo": 1})
+        if es_stock_critico(producto)
+    )
+
 @router.get("/dashboard")
 def dashboard_admin():
 
@@ -59,30 +81,11 @@ def dashboard_admin():
 
     facturacion = 0
 
-    for pedido in db.pedidos.find(
-        {
-            "estado_pago": "APROBADO"
-        }
-    ):
+    for pedido in db.pedidos.find({"estado_pago": "APROBADO"}, {"total": 1}):
 
-        facturacion += pedido.get(
-            "total",
-            0
-        )
+        facturacion += pedido.get("total", 0) or 0
 
-    stock_critico = 0
-
-    for producto in db.productos.find({}, {"stock": 1, "stock_minimo": 1}):
-
-        if producto.get(
-            "stock",
-            0
-        ) <= producto.get(
-            "stock_minimo",
-            0
-        ):
-
-            stock_critico += 1
+    stock_critico = contar_stock_critico(db)
 
     return {
 
@@ -118,7 +121,7 @@ def listar_pedidos_admin():
 
     pedidos = []
 
-    for pedido in db.pedidos.find():
+    for pedido in db.pedidos.find().sort("fecha", -1):
 
         pedido["_id"] = str(
             pedido["_id"]
@@ -203,7 +206,7 @@ def pedidos_despachados():
         {
             "estado": "DESPACHADO"
         }
-    ):
+    ).sort("fecha", -1):
 
         pedido["_id"] = str(
             pedido["_id"]
@@ -229,7 +232,7 @@ def pedidos_entregados():
         {
             "estado": "ENTREGADO"
         }
-    ):
+    ).sort("fecha", -1):
 
         pedido["_id"] = str(
             pedido["_id"]
@@ -255,7 +258,7 @@ def pedidos_cancelados():
         {
             "estado": "CANCELADO"
         }
-    ):
+    ).sort("fecha", -1):
 
         pedido["_id"] = str(
             pedido["_id"]
@@ -294,68 +297,27 @@ def alertas():
 
 @router.put("/pedido/{pedido_id}/preparar")
 def preparar_pedido(
-    pedido_id: str
+    pedido_id: str,
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    resultado = db.pedidos.update_one(
-        {
-            "_id": ObjectId(pedido_id)
-        },
-        {
-            "$set": {
-                "estado": "PREPARANDO"
-            }
-        }
-    )
-
-    return {
-        "ok": True,
-        "estado": "PREPARANDO"
-    }
+    # Valida el id, que exista y que no esté cancelado ni más adelantado.
+    return estado_pedido_service.mover_estado(db, pedido_id, "PREPARANDO", usuario)
 
 
 @router.put("/pedido/{pedido_id}/despachar")
 def despachar_pedido(
-    pedido_id: str
+    pedido_id: str,
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    resultado = db.pedidos.update_one(
-        {
-            "_id": ObjectId(pedido_id)
-        },
-        {
-            "$set": {
-                "estado": "DESPACHADO"
-            }
-        }
-    )
-
-    return {
-        "ok": True,
-        "estado": "DESPACHADO"
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, "DESPACHADO", usuario)
 
 
 @router.put("/pedido/{pedido_id}/entregar")
 def entregar_pedido(
-    pedido_id: str
+    pedido_id: str,
+    usuario: dict = Depends(verificar_admin)
 ):
-
-    resultado = db.pedidos.update_one(
-        {
-            "_id": ObjectId(pedido_id)
-        },
-        {
-            "$set": {
-                "estado": "ENTREGADO"
-            }
-        }
-    )
-
-    return {
-        "ok": True,
-        "estado": "ENTREGADO"
-    }
+    return estado_pedido_service.mover_estado(db, pedido_id, "ENTREGADO", usuario)
 
 
 @router.put("/pedido/{pedido_id}/cancelar")
@@ -439,6 +401,10 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
             "fecha_pago": ahora,
             "pago_registrado_por": usuario.get("email", ""),
         }
+        # Igual que Mercado Pago: un pedido pendiente pasa a PAGADO (si ya está
+        # en preparación o más adelante, no se toca su estado logístico).
+        if str(pedido.get("estado") or "PENDIENTE").upper() == "PENDIENTE":
+            cambios["estado"] = "PAGADO"
         if pedido.get("medio_pago") and pedido.get("medio_pago") != medio:
             cambios["medio_pago_elegido"] = pedido.get("medio_pago")
         if pedido.get("comprobante"):

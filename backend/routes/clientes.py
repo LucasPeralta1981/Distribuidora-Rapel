@@ -173,11 +173,19 @@ def cambiar_estado_cliente(email: str, datos: CambioEstadoCliente, usuario: dict
         "nota_estado": datos.nota.strip(),
         "estado_actualizado_en": datetime.now(timezone.utc),
     }
+    # Aprobar como mayorista habilita los precios mayoristas: el precio se
+    # calcula por ``tipo == "B2B"`` (precio_service), no por el estado.
+    # Antes el estado decía "Mayorista" pero seguía comprando a precio minorista.
+    # Otros estados no cambian el tipo (un mayorista moroso sigue siendo B2B).
+    if estado == "MAYORISTA":
+        cambios["tipo"] = "B2B"
+        cambios["lista_precio"] = "MAYORISTA"
     db.clientes.update_one({"_id": cliente["_id"]}, {"$set": cambios})
     auditoria_service.registrar(
         db, usuario, "cliente", "estado", email,
         {"estado_cliente": estado_de_cliente(cliente), "activo": cliente.get("activo", True),
-         "nota_estado": cliente.get("nota_estado", "")},
+         "nota_estado": cliente.get("nota_estado", ""), "tipo": cliente.get("tipo", "B2C"),
+         "lista_precio": cliente.get("lista_precio", "MINORISTA")},
         {k: v for k, v in cambios.items() if k != "estado_actualizado_en"},
     )
     return {"ok": True, "estado_cliente": estado, "activo": cambios["activo"]}

@@ -126,6 +126,7 @@ export default function AdminPedidosPage() {
 
   // Función para cambiar el estado del pedido
   const cambiarEstado = async (pedidoId, nuevoEstado) => {
+    if (nuevoEstado === "cancelar" && !window.confirm("¿Cancelar este pedido? Se devuelve el stock y no se puede deshacer.")) return;
     const endpointMap = {
       "preparar": `/admin/pedido/${pedidoId}/preparar`,
       "despachar": `/admin/pedido/${pedidoId}/despachar`,
@@ -330,8 +331,33 @@ export default function AdminPedidosPage() {
                           </a>
                         )}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm space-x-2">
+                      <td className="px-6 py-4 text-sm">
+                       <div className="flex min-w-[280px] max-w-[560px] flex-wrap items-center gap-2">
                         {/* Botones dinámicos según el estado actual */}
+                        {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
+                          <span className="inline-flex items-center gap-1">
+                            <select
+                              aria-label="Medio de pago"
+                              value={medioPago[pedido._id] || "EFECTIVO"}
+                              onChange={(e) => setMedioPago({ ...medioPago, [pedido._id]: e.target.value })}
+                              className="rounded border border-emerald-600 px-1 py-1 text-xs"
+                            >
+                              <option value="EFECTIVO">Efectivo</option>
+                              <option value="TRANSFERENCIA">Transferencia</option>
+                              <option value="MERCADOPAGO">Mercado Pago</option>
+                              <option value="TARJETA">Tarjeta</option>
+                              <option value="OTRO">Otro</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => registrarPago(pedido._id)}
+                              disabled={pedidoEnProceso === pedido._id}
+                              className="text-emerald-700 hover:text-emerald-900 font-medium border border-emerald-600 px-2 py-1 rounded hover:bg-emerald-50 transition"
+                            >
+                              Registrar pago y facturar
+                            </button>
+                          </span>
+                        )}
                         {esParaPreparar(pedido) && (
                           <button 
                             type="button"
@@ -361,30 +387,6 @@ export default function AdminPedidosPage() {
                           >
                             Entregar
                           </button>
-                        )}
-                        {pedido.estado !== "CANCELADO" && pedido.estado_pago !== "APROBADO" && (
-                          <span className="inline-flex items-center gap-1">
-                            <select
-                              aria-label="Medio de pago"
-                              value={medioPago[pedido._id] || "EFECTIVO"}
-                              onChange={(e) => setMedioPago({ ...medioPago, [pedido._id]: e.target.value })}
-                              className="rounded border border-emerald-600 px-1 py-1 text-xs"
-                            >
-                              <option value="EFECTIVO">Efectivo</option>
-                              <option value="TRANSFERENCIA">Transferencia</option>
-                              <option value="MERCADOPAGO">Mercado Pago</option>
-                              <option value="TARJETA">Tarjeta</option>
-                              <option value="OTRO">Otro</option>
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => registrarPago(pedido._id)}
-                              disabled={pedidoEnProceso === pedido._id}
-                              className="text-emerald-700 hover:text-emerald-900 font-medium border border-emerald-600 px-2 py-1 rounded hover:bg-emerald-50 transition"
-                            >
-                              Registrar pago y facturar
-                            </button>
-                          </span>
                         )}
                         {pedido.estado !== "CANCELADO" && (
                           <a
@@ -441,6 +443,7 @@ export default function AdminPedidosPage() {
                             Cancelar
                           </button>
                         )}
+                       </div>
                       </td>
                     </tr>
                   ))}
