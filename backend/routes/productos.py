@@ -14,7 +14,7 @@ from services.margen_service import (
     validar_coeficiente,
 )
 from services import auditoria_service, catalogo_service
-from services.precio_service import producto_para_usuario
+from services.precio_service import producto_para_usuario, productos_para_usuario
 from services.security_service import obtener_usuario_opcional, verificar_admin
 
 router = APIRouter(
@@ -129,10 +129,7 @@ def _coeficiente_pedido(coeficiente, porcentaje, obligatorio: bool):
 def listar_productos(
     usuario: dict | None = Depends(obtener_usuario_opcional)
 ):
-    return [
-        producto_para_usuario(producto, usuario)
-        for producto in db.productos.find({"activo": True})
-    ]
+    return productos_para_usuario(db.productos.find({"activo": True}), usuario)
 
 
 # =====================================
@@ -273,7 +270,7 @@ def productos_destacados(
     ).sort([("_id", 1)])
     if limite:
         cursor = cursor.limit(limite)
-    return [producto_para_usuario(producto, usuario) for producto in cursor]
+    return productos_para_usuario(cursor, usuario)
 
 
 # =====================================
@@ -334,9 +331,7 @@ def buscar_productos(
         }
     )
 
-    for producto in resultados:
-
-        productos.append(producto_para_usuario(producto, usuario))
+    productos.extend(productos_para_usuario(resultados, usuario))
 
     return productos
 
@@ -360,9 +355,7 @@ def productos_por_categoria(
         }
     )
 
-    for producto in resultados:
-
-        productos.append(producto_para_usuario(producto, usuario))
+    productos.extend(productos_para_usuario(resultados, usuario))
 
     return productos
 
