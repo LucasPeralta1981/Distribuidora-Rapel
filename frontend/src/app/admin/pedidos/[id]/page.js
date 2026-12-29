@@ -21,6 +21,7 @@ import {
 import { AvisoAdmin, errorAdmin, useCargaAdmin } from "../../../../components/PanelAdmin";
 import { AvisoArca, leerEstadoArca } from "../../../../components/FacturaArca";
 import AccionesPedido from "../../../../components/AccionesPedido";
+import { pesos as pesosCc, rutaCuentaCliente, textoVencimientoFecha } from "../../../../lib/cuentaCorriente.mjs";
 
 const ZONA = "America/Argentina/Buenos_Aires";
 
@@ -210,6 +211,8 @@ export default function FichaPedidoAdmin() {
               <Dato etiqueta="Fecha de pago">{pedido.fecha_pago ? fechaHora(pedido.fecha_pago) : ""}</Dato>
               <Dato etiqueta="Detalle">{pedido.nota_pago}</Dato>
               <Dato etiqueta="Registró">{pedido.pago_registrado_por}</Dato>
+              {pedido.cta_cte && <Dato etiqueta="Cuenta corriente">{`Pendiente ${pesosCc(pedido.cta_cte.pendiente)} · vence ${fechaHora(pedido.cta_cte.vencimiento).slice(0, 10)}${Number(pedido.cta_cte.pendiente) > 0 ? ` (${textoVencimientoFecha(pedido.cta_cte.vencimiento)})` : ""}`}</Dato>}
+              {pedido.medio_cobro && <Dato etiqueta="Cobrado con">{textoMedioPago(pedido.medio_cobro)}</Dato>}
               <Dato etiqueta="Comprobante">{pedido.comprobante ? `Transferencia · ${String(pedido.comprobante.estado || "").toLowerCase() || "cargado"}` : ""}</Dato>
             </dl>
             {pagos.length > 0 && (
@@ -268,7 +271,7 @@ export default function FichaPedidoAdmin() {
               ) : (
                 <span className="text-xs text-slate-500">Sin teléfono para WhatsApp.</span>
               )}
-              <Link href="/admin/clientes" className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clientes</Link>
+              {pedido.cliente_email && <Link href={rutaCuentaCliente(pedido.cliente_email)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cuenta corriente</Link>}
             </div>
           </Caja>
 

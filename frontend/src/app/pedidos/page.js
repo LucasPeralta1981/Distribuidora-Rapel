@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
+import MiCuentaCorriente from "../../components/MiCuentaCorriente";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -264,6 +265,8 @@ export default function PedidosPage() {
           </div>
         </div>
 
+        <MiCuentaCorriente />
+
         {/* ====================================
             SIN PEDIDOS
         ==================================== */}
@@ -331,7 +334,7 @@ export default function PedidosPage() {
                         pedido.estado_pago
                       )}`}
                     >
-                      Pago: {pedido.estado_pago}
+                      Pago: {pedido.estado_pago === "CUENTA_CORRIENTE" ? "a cuenta corriente" : pedido.estado_pago}
                     </span>
                   </div>
                 </div>

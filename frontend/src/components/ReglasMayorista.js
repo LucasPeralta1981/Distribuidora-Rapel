@@ -28,12 +28,14 @@ export default function ReglasMayorista({ opciones }) {
   // Si la primera lectura falla (p. ej. la sesión todavía se estaba
   // renovando o el servidor recién arrancaba) reintenta una vez antes de avisar.
   const cargar = useCallback(async (reintento = true) => {
-    const r = await pedidoAdmin("/reglas-mayorista/");
+    let r = await pedidoAdmin("/reglas-mayorista/");
+    if (!(r.ok && Array.isArray(r.datos)) && reintento) {
+      await new Promise((listo) => window.setTimeout(listo, 1200));
+      r = await pedidoAdmin("/reglas-mayorista/");
+    }
     if (r.ok && Array.isArray(r.datos)) {
       setReglas(ordenarReglas(r.datos));
       setCargadas(true);
-    } else if (reintento) {
-      window.setTimeout(() => cargar(false), 1200);
     } else {
       setAviso({ tipo: "error", texto: errorAdmin(r, "No se pudieron cargar las reglas mayoristas.") });
     }

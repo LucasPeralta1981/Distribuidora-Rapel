@@ -27,6 +27,7 @@ test("acciones rápidas según estado y pago", () => {
   assert.deepEqual(accionesPedido({ estado: "CANCELADO", estado_pago: "PENDIENTE" }), []);
   assert.deepEqual(accionesPedido({ estado: "CANCELADO", estado_pago: "DEVUELTO" }), []);
   assert.deepEqual(accionesPedido({}), ["cobrar", "preparar"]);
+  assert.deepEqual(accionesPedido({ estado: "PENDIENTE", estado_pago: "CUENTA_CORRIENTE" }), ["preparar"]);
 });
 
 test("etiquetas distintas para retiro y envío", () => {

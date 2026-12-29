@@ -36,3 +36,27 @@ export function esAdminLocal() {
   const rol = window.localStorage.getItem("userRole") || window.localStorage.getItem("userTipo") || "";
   return rol.toUpperCase() === "ADMIN";
 }
+
+// Descarga un archivo autenticado del panel (PDF, CSV). Devuelve "" o el error.
+export async function descargarAdmin(ruta, nombre) {
+  const token = typeof window !== "undefined" ? window.localStorage.getItem("token") || "" : "";
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_URL}${ruta}`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    return "No se pudo conectar con el servidor.";
+  }
+  if (!respuesta.ok) {
+    const datos = await respuesta.json().catch(() => ({}));
+    return mensajeError({ datos }, "No se pudo descargar el archivo.");
+  }
+  const url = URL.createObjectURL(await respuesta.blob());
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return "";
+}

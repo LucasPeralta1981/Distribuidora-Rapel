@@ -5,6 +5,7 @@ import { ESTADOS_CLIENTE, estadoSinAcceso, fechaCorta } from "../../../lib/etapa
 import { normalizarTexto } from "../../../lib/catalogo.mjs";
 import { AvisoAdmin, EncabezadoAdmin, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
 import { solicitudesPendientes, tipoCliente, whatsappCliente } from "../../../lib/bandejaHoy.mjs";
+import { rutaCuentaCliente } from "../../../lib/cuentaCorriente.mjs";
 
 const ETIQUETA = Object.fromEntries(ESTADOS_CLIENTE.map(([k, v]) => [k, v.replace(/ \(.*\)$/, "")]));
 
@@ -155,6 +156,7 @@ export default function ClientesPage() {
                   )}
                 </td>
                 <td className="whitespace-nowrap text-right">
+                  {c.rol !== "ADMIN" && <a href={rutaCuentaCliente(c.email)} title="Cuenta corriente: activar, límite, plazo, pagos y estado de cuenta" className="btn btn-fantasma btn-sm mr-1">Cta. cte.</a>}
                   {c.rol !== "ADMIN" && c.activo && <button type="button" className="btn btn-fantasma btn-sm" onClick={() => cambiarEstado(c, "INACTIVO")}>Desactivar</button>}
                   {c.rol !== "ADMIN" && !c.activo && <button type="button" className="btn btn-fantasma btn-sm" onClick={() => cambiarEstado(c, "ACTIVO")}>Reactivar</button>}
                   {c.rol !== "ADMIN" && c.pedidos === 0 && <button type="button" className="btn btn-peligro btn-sm ml-1" onClick={() => borrar(c)}>Borrar</button>}

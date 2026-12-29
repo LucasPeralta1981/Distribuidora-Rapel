@@ -60,6 +60,7 @@ export function textoPago(estadoPago) {
     case "RECHAZADO": return "Pago rechazado";
     case "DEVUELTO": return "Pago devuelto";
     case "EN_REVISION": return "Pago en revisión";
+    case "CUENTA_CORRIENTE": return "A cuenta corriente";
     default: return "Sin pagar";
   }
 }
@@ -95,7 +96,8 @@ export function accionesPedido(pedido) {
   const pago = mayus(pedido?.estado_pago) || "PENDIENTE";
   if (estado === "CANCELADO" || estado === "RECHAZADO") return [];
   const acciones = [];
-  if (pago !== "APROBADO" && pago !== "DEVUELTO") acciones.push("cobrar");
+  // A cuenta corriente: se cobra desde Cuentas corrientes (imputando pagos).
+  if (pago !== "APROBADO" && pago !== "DEVUELTO" && pago !== "CUENTA_CORRIENTE") acciones.push("cobrar");
   if (estado === "PENDIENTE" || estado === "PAGADO") acciones.push("preparar");
   if (estado === "PREPARANDO") acciones.push("despachar");
   if (estado === "DESPACHADO") acciones.push("entregar");

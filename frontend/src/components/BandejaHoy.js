@@ -5,6 +5,7 @@ import { esAdminLocal, pedidoAdmin } from "../lib/admin";
 import { AvisoAdmin, errorAdmin } from "./PanelAdmin";
 import { leerEstadoArca } from "./FacturaArca";
 import AccionesPedido from "./AccionesPedido";
+import { rutaCuentaCliente } from "../lib/cuentaCorriente.mjs";
 import {
   GRUPOS_HOY,
   grupoInicial,
@@ -70,6 +71,8 @@ export default function BandejaHoy() {
   const elegido = GRUPOS_HOY.find((g) => g.id === grupo) || GRUPOS_HOY[0];
   const bloque = grupos[elegido.id] || { total: 0, pedidos: [] };
   const mayoristas = Number(datos?.mayoristas_por_aprobar || 0);
+  const vencidas = datos?.cuentas_vencidas || [];
+  const totalVencidas = Number(datos?.cuentas_vencidas_total || 0);
 
   return (
     <section aria-labelledby="titulo-hoy" className="mb-8">
@@ -88,6 +91,23 @@ export default function BandejaHoy() {
           <span><strong>{mayoristas}</strong> {mayoristas === 1 ? "taller o comercio pide" : "talleres o comercios piden"} precios mayoristas.</span>
           <span className="whitespace-nowrap font-semibold">Revisar →</span>
         </Link>
+      )}
+
+      {totalVencidas > 0 && (
+        <div className="mb-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span><strong>{totalVencidas}</strong> {totalVencidas === 1 ? "cuenta corriente vencida" : "cuentas corrientes vencidas"} · {pesosAr(datos.cuentas_vencidas_monto)}</span>
+            <Link href="/admin/cuentas-corrientes" className="whitespace-nowrap font-semibold hover:underline">Cuentas corrientes →</Link>
+          </div>
+          <ul className="mt-2 space-y-1">
+            {vencidas.slice(0, 5).map((c) => (
+              <li key={c.email} className="flex flex-wrap items-center justify-between gap-2">
+                <Link href={rutaCuentaCliente(c.email)} className="font-medium hover:underline">{c.empresa || c.nombre || c.email}</Link>
+                <span>vencido <strong>{pesosAr(c.vencido)}</strong> · saldo {pesosAr(c.saldo)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

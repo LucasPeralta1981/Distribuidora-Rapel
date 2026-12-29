@@ -413,6 +413,12 @@ export default function CheckoutPage() {
               <PagoTransferencia pedidoId={pedidoCreado.pedido_id} />
             )}
 
+            {(pedidoCreado.medio_pago || medioPago) === "CUENTA_CORRIENTE" && (
+              <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                Pedido confirmado a tu cuenta corriente: ya lo empezamos a preparar. Podés ver el saldo y el vencimiento en Mis pedidos → Mi cuenta corriente.
+              </p>
+            )}
+
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
 
               {medioPago === "MERCADOPAGO" && (
@@ -763,7 +769,9 @@ export default function CheckoutPage() {
                   ? "Se registrará tu pedido y continuarás a Mercado Pago para pagar."
                   : medioPago === "TRANSFERENCIA"
                     ? "Al confirmar, te mostramos los datos para transferir y podés subir el comprobante."
-                    : "Al confirmar, se registrará tu pedido."}
+                    : medioPago === "CUENTA_CORRIENTE"
+                      ? "Al confirmar, el total se carga a tu cuenta corriente con el plazo de pago acordado."
+                      : "Al confirmar, se registrará tu pedido."}
               </p>
 
             </div>

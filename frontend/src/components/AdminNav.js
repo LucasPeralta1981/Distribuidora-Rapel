@@ -12,6 +12,8 @@ const SECCIONES = [
   ["/admin/productos", "Productos y precios"],
   ["/admin/pedidos", "Pedidos"],
   ["/admin/clientes", "Clientes"],
+  ["/admin/cuentas-corrientes", "Cuentas corrientes"],
+  ["/admin/gastos", "Gastos"],
   ["/admin/presupuestos", "Presupuestos"],
   ["/admin/cargar-producto", "Cargar o importar"],
   ["/admin/ofertas", "Ofertas del inicio"],
