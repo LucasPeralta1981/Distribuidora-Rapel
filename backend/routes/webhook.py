@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 
 from bson import ObjectId
 
@@ -27,6 +28,7 @@ from services.factura_service import (
 )
 
 from services import seguridad_service
+from services import aviso_venta_service
 
 ESTADOS_PENDIENTES_MP = {"pending", "in_process", "authorized", "in_mediation"}
 
@@ -177,6 +179,11 @@ async def recibir_webhook(
                 monto=monto,
                 estado="APROBADO"
             )
+
+            # Aviso de la venta (admin + comprador). Idempotente y sin lanzar:
+            # un webhook repetido no lo vuelve a mandar y un fallo de SMTP no
+            # frena el pago.
+            await run_in_threadpool(aviso_venta_service.enviar_aviso_venta, db, pedido_id)
 
             # Aunque el pago ya exista, se reintenta la factura: el intento
             # anterior pudo haber fallado después de guardar el pago.

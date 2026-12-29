@@ -9,7 +9,7 @@ from services.mercadopago_service import (
     crear_preferencia,
     mp_configurado
 )
-from services import auditoria_service, seguridad_service
+from services import auditoria_service, aviso_venta_service, seguridad_service
 
 from services.pago_service import (
     listar_pagos,
@@ -503,6 +503,9 @@ def registrar_pago_manual(
          "referencia": referencia},
         motivo=motivo, sensible=True,
     )
+
+    # Aviso de la venta (admin + comprador); nunca rompe el registro del pago.
+    aviso_venta_service.enviar_aviso_venta(db, pedido_id)
 
     factura = crear_factura(pedido_id)
 

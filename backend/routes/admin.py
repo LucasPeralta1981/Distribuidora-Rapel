@@ -8,7 +8,7 @@ from services.factura_service import crear_factura
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 
-from services import auditoria_service, medios_pago_service
+from services import auditoria_service, aviso_venta_service, medios_pago_service
 
 
 class RegistrarPago(BaseModel):
@@ -473,6 +473,9 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
             medios_pago_service.liberar_cuenta_corriente(db, dict(pedido, _id=filtro["_id"]))
         except Exception:
             pass
+
+        # Aviso de la venta (admin + comprador); nunca rompe el registro del pago.
+        aviso_venta_service.enviar_aviso_venta(db, pedido_id)
 
     factura = crear_factura(pedido_id)
     return {
