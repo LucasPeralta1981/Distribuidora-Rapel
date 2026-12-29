@@ -7,7 +7,7 @@
 substitutions:
   _API_URL: https://rapel-api-322219123365.southamerica-east1.run.app
   _RECUPERACION_PASSWORD: "1"
-  _GOOGLE_CLIENT_ID: ""
+  _GOOGLE_CLIENT_ID: "322219123365-i9bb8olp2c6n66hrlf14a2pfpaijqugg.apps.googleusercontent.com"
   _REGISTRO_ACTIVIDAD: ""
   _WHATSAPP_NUMBER: ""
   _IMAGE: southamerica-east1-docker.pkg.dev/${PROJECT_ID}/cloud-run-source-deploy/rapel-web:latest
