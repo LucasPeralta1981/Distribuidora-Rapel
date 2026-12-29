@@ -483,3 +483,99 @@ def registrar_pago_manual(pedido_id: str, datos: RegistrarPago, usuario: dict = 
         "mensaje": "Pago registrado",
         "numero_factura": (factura or {}).get("numero"),
     }
+
+
+# ==========================================
+# DEVOLUCIÓN DE UN PEDIDO PAGADO (QA 29/12)
+# ==========================================
+# Antes no había forma de anular un pedido ya cobrado: "Cancelar" responde 409
+# para pedidos pagados. Esta ruta registra la devolución del dinero que el
+# admin YA hizo por fuera (Mercado Pago, banco o efectivo): no mueve dinero.
+
+class DevolverPedido(BaseModel):
+    motivo: str = Field(default="", max_length=500)
+    # True: las unidades vuelven al stock (mercadería devuelta o nunca entregada).
+    # False: no se tocan (por ejemplo, producto dañado que no vuelve a la venta).
+    devolver_stock: bool = True
+    medio_reembolso: str = Field(default="", max_length=40)
+    referencia: str = Field(default="", max_length=120)
+
+
+@router.put("/pedido/{pedido_id}/devolver")
+def devolver_pedido(pedido_id: str, datos: DevolverPedido, usuario: dict = Depends(verificar_admin)):
+    if not isinstance(usuario, dict):
+        usuario = {}
+    motivo = (datos.motivo or "").strip()
+    if len(motivo) < MOTIVO_MINIMO:
+        raise HTTPException(
+            status_code=400,
+            detail="Indicá el motivo de la devolución (mínimo 5 caracteres). Queda registrado en Auditoría.",
+        )
+    try:
+        object_id = ObjectId(pedido_id)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Pedido inválido")
+
+    pedido = db.pedidos.find_one({"_id": object_id})
+    if not pedido:
+        raise HTTPException(status_code=404, detail="Pedido no encontrado")
+    if pedido.get("estado_pago") == "DEVUELTO":
+        return {"ok": True, "estado": pedido.get("estado"), "estado_pago": "DEVUELTO", "ya_devuelto": True}
+    if pedido.get("estado_pago") != "APROBADO":
+        raise HTTPException(
+            status_code=409,
+            detail="El pedido no está pagado: usá \"Cancelar\" para anularlo.",
+        )
+
+    ahora = datetime.now(timezone.utc)
+    devolucion = {
+        "motivo": motivo,
+        "fecha": ahora,
+        "por": usuario.get("email", ""),
+        "monto": pedido.get("total", 0),
+        "medio_pago_original": pedido.get("medio_pago", ""),
+        "medio_reembolso": (datos.medio_reembolso or "").strip().upper(),
+        "referencia": (datos.referencia or "").strip(),
+        "stock_devuelto": bool(datos.devolver_stock),
+        "estado_anterior": pedido.get("estado"),
+    }
+    resultado = db.pedidos.update_one(
+        {"_id": object_id, "estado_pago": "APROBADO"},
+        {"$set": {"estado": "CANCELADO", "estado_pago": "DEVUELTO", "devolucion": devolucion}},
+    )
+    if not getattr(resultado, "modified_count", 0):
+        raise HTTPException(status_code=409, detail="El pedido cambió mientras se procesaba. Recargá y volvé a intentar.")
+
+    if datos.devolver_stock:
+        devolver_stock_pedido(pedido_id)
+    else:
+        # Marca el stock como ya resuelto para que una cancelación posterior
+        # no sume unidades que no volvieron.
+        db.pedidos.update_one({"_id": object_id}, {"$set": {"stock_devuelto": True}})
+
+    try:
+        db.pagos.update_many(
+            {"pedido_id": str(pedido_id), "estado": "APROBADO"},
+            {"$set": {"devuelto": True, "fecha_devolucion": ahora}},
+        )
+    except Exception:
+        pass
+
+    auditoria_service.registrar(
+        db, usuario, "pago", "devolver", pedido_id,
+        {"estado": pedido.get("estado"), "estado_pago": "APROBADO", "total": pedido.get("total")},
+        {"estado": "CANCELADO", "estado_pago": "DEVUELTO", "devolver_stock": bool(datos.devolver_stock)},
+        motivo=motivo, sensible=True,
+    )
+
+    avisos = []
+    if str(pedido.get("medio_pago", "")).upper() == "MERCADOPAGO" or pedido.get("payment_id"):
+        avisos.append("Este registro no devuelve el dinero en Mercado Pago: hacelo desde tu cuenta de Mercado Pago.")
+    factura = None
+    try:
+        factura = db.facturas.find_one({"pedido_id": str(pedido_id)})
+    except Exception:
+        factura = None
+    if isinstance(factura, dict) and factura.get("cae"):
+        avisos.append("El pedido tiene factura ARCA con CAE: corresponde emitir una nota de crédito.")
+    return {"ok": True, "estado": "CANCELADO", "estado_pago": "DEVUELTO", "avisos": avisos}

@@ -36,7 +36,12 @@ MEDIOS_LEGADOS = {"EFECTIVO": "EFECTIVO", "MERCADOPAGO": "MERCADOPAGO", "MERCADO
 
 # Campos internos de seguridad que el cliente no ve en sus pedidos (Etapa 4).
 CAMPOS_INTERNOS = ("riesgo", "revision", "sello", "ajuste_por", "pago_registrado_por",
-                   "cuenta_corriente_cargada", "cuenta_corriente_liberada")
+                   "cuenta_corriente_cargada", "cuenta_corriente_liberada",
+                   # Notas y marcas internas del admin (QA 29/12: el cliente veía
+                   # el motivo del pago manual y el detalle del aviso por mail).
+                   "nota_pago", "medio_pago_elegido", "aviso_venta_enviado",
+                   "aviso_venta_fecha", "aviso_venta_detalle", "stock_devuelto",
+                   "devolucion")
 
 
 def vista_cliente(pedido: dict, usuario: dict) -> dict:

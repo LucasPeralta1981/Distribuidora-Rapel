@@ -136,6 +136,17 @@ def ver_carrito(
         # Informativo: el pedido lo vuelve a calcular con el catálogo vigente.
         carrito["descuento_especial"] = float(descuento_especial)
 
+    # QA 29/12: el descuento del cupón quedaba guardado con el subtotal del
+    # momento en que se aplicó; si después cambiaba la cantidad, el carrito
+    # mostraba un descuento viejo. Se recalcula igual que al crear el pedido.
+    if carrito.get("cupon"):
+        base_cupon = max(0.0, float(carrito["total"]) - float(descuento_especial))
+        try:
+            descuento_cupon = float(calcular_descuento(base_cupon, carrito["cupon"]) or 0)
+        except Exception:
+            descuento_cupon = 0.0
+        carrito["descuento"] = round(min(max(descuento_cupon, 0.0), base_cupon), 2)
+
     carrito["_id"] = str(
         carrito["_id"]
     )

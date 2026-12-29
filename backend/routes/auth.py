@@ -1,6 +1,7 @@
 import logging
 import hmac
 import os
+import re
 
 from datetime import datetime, timezone
 
@@ -18,6 +19,9 @@ from services.password_service import (
 from services.jwt_service import create_token
 from services.security_service import obtener_usuario_actual
 from services.seguridad_service import LOGIN_FALLIDOS_EMAIL, LOGIN_POR_IP
+
+# Mismo mínimo que restablecer y cambiar contraseña (models/usuarios_admin.py).
+PASSWORD_MINIMO = 12
 
 router = APIRouter(
     prefix="/auth",
@@ -123,6 +127,17 @@ def registro(cliente: Cliente):
 
     try:
         email = cliente.email.strip().lower()
+        # QA 29/12: el registro aceptaba cualquier texto como email y
+        # contraseñas de 1 carácter (restablecer y cambiar exigen 12).
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise HTTPException(status_code=400, detail="Ingresá un email válido.")
+        if len(cliente.password or "") < PASSWORD_MINIMO:
+            raise HTTPException(
+                status_code=400,
+                detail=f"La contraseña debe tener al menos {PASSWORD_MINIMO} caracteres.",
+            )
+        if len((cliente.nombre or "").strip()) < 2:
+            raise HTTPException(status_code=400, detail="Ingresá tu nombre.")
         usuario_existente = db.clientes.find_one(
             {"email": email}
         )
