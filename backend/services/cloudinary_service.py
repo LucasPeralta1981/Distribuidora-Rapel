@@ -28,3 +28,13 @@ def subir_imagen(
     )
 
     return resultado["secure_url"]
+
+
+def subir_comprobante(contenido, es_pdf=False):
+    """Comprobante de un gasto (admin-hoy). Las fotos van como imagen; los PDF
+    como archivo "raw" (Cloudinary bloquea por defecto la entrega de PDF como imagen)."""
+    opciones = {"folder": "rapel/gastos"}
+    if es_pdf:
+        opciones.update({"resource_type": "raw", "format": "pdf"})
+    resultado = cloudinary.uploader.upload(contenido, **opciones)
+    return resultado["secure_url"]

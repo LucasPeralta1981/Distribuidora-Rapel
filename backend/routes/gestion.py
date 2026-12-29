@@ -180,11 +180,20 @@ def _costos(pedidos: list[dict]) -> dict:
     return costos_por_codigo(productos, ofertas)
 
 
+def _gastos_empresa() -> list[dict]:
+    """admin-hoy: gastos cargados en la sección Gastos (colección gastos_empresa)."""
+    return [
+        {"fecha": g.get("fecha"), "monto": g.get("importe_total"), "categoria": g.get("categoria") or "otros",
+         "recurrente": False}
+        for g in db.gastos_empresa.find({"activo": {"$ne": False}}, {"fecha": 1, "importe_total": 1, "categoria": 1})
+    ]
+
+
 @router.get("/rentabilidad")
 def rentabilidad(meses: int = Query(default=12, ge=1, le=36)):
     lista_meses = meses_hasta(_mes_actual(), meses)
     pedidos = _pedidos_desde(lista_meses[0])
-    gastos = list(db.gastos.find())
+    gastos = list(db.gastos.find()) + _gastos_empresa()
     datos = rentabilidad_mensual(pedidos, gastos, _costos(pedidos), lista_meses)
     datos["mes_actual"] = lista_meses[-1]
     datos["nota"] = (
@@ -250,7 +259,11 @@ def proyeccion(meses_historia: int = Query(default=6, ge=2, le=24),
     futuros = [sumar_meses(ultimo_completo, i) for i in (1, 2, 3)]
     valores = proyectar(serie, 3, metodo, escenario_pct)
     total_historia = sum(ventas_grupo.values())
-    gastos = list(db.gastos.find({"recurrente": True}))
+    gastos = list(db.gastos.find({"recurrente": True})) + [
+        # admin-hoy: los gastos fijos mensuales de la sección Gastos también se proyectan.
+        {"fecha": g.get("fecha"), "monto": g.get("importe_total"), "categoria": g.get("categoria"), "recurrente": True}
+        for g in db.gastos_empresa.find({"fijo_mensual": True, "activo": {"$ne": False}})
+    ]
     por_grupo = []
     for grupo, total in sorted(ventas_grupo.items(), key=lambda x: -x[1]):
         participacion = total / total_historia if total_historia else 0

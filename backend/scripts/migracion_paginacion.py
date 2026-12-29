@@ -44,6 +44,12 @@ INDICES = [
     # Cuenta corriente: movimientos por cliente y pedidos a cuenta abiertos.
     ("cta_cte_movimientos", [("cliente_email", 1), ("fecha", 1)], {}),
     ("pedidos", [("medio_pago", 1), ("cuenta_corriente_cargada", 1)], {}),
+    # Gastos de la empresa: por mes/fecha y categoría; el único parcial evita
+    # copias duplicadas de un gasto fijo en el mismo mes.
+    ("gastos_empresa", [("mes", 1), ("fecha", -1)], {}),
+    ("gastos_empresa", [("categoria", 1), ("fecha", -1)], {}),
+    ("gastos_empresa", [("origen_fijo_id", 1), ("mes", 1)],
+     {"unique": True, "partialFilterExpression": {"origen_fijo_id": {"$type": "string"}}}),
 ]
 
 

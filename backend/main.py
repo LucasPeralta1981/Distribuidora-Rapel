@@ -99,6 +99,7 @@ from routes.seriales import router as seriales_router
 from routes.sincronizacion import router as sincronizacion_router
 from routes.gestion import router as gestion_router, router_gastos as gastos_router
 from routes.cuenta_corriente import router as cuenta_corriente_router
+from routes.gastos_empresa import router as gastos_empresa_router
 from routes.descuentos import router as descuentos_router
 from routes.reglas_mayorista import router as reglas_mayorista_router
 from routes.auditoria import router as auditoria_router
@@ -259,6 +260,7 @@ for router_etapa in (
     app.include_router(router_etapa)
 
 app.include_router(cuenta_corriente_router)
+app.include_router(gastos_empresa_router)
 
 
 # ==========================================
