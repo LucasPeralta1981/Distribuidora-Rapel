@@ -55,3 +55,29 @@ test("imagen genérica por rubro según categoría y nombre", () => {
   assert.equal(etiquetaRubro("freno"), "Frenos");
   assert.equal(etiquetaRubro("xx", "Otra"), "Otra");
 });
+
+test("reintentos: URL con parámetro anti-caché y Referer sólo en el último intento", async () => {
+  const { urlConReintento, referrerDeIntento, imagenRota, REINTENTOS_IMAGEN, ESPERA_REINTENTO_MS } = await import("./imagenFallback.mjs");
+  const u = "https://www.impotools.com.ar/gestion/ufiles/20262/f20267-6--Voran.jpg";
+  assert.equal(urlConReintento(u, 0), u);
+  assert.equal(urlConReintento(u, 1), u + "?rapel_r=1");
+  assert.equal(urlConReintento(u + "?v=3", 2), u + "?v=3&rapel_r=2");
+  assert.equal(urlConReintento(u + "#x", 1), u + "?rapel_r=1#x");
+  assert.equal(urlConReintento("data:image/png;base64,AAAA", 1), "data:image/png;base64,AAAA");
+  assert.equal(urlConReintento(IMAGEN_SIN_FOTO, 1), IMAGEN_SIN_FOTO);
+  assert.equal(REINTENTOS_IMAGEN, 2);
+  assert.equal(ESPERA_REINTENTO_MS.length, REINTENTOS_IMAGEN + 1);
+  assert.equal(referrerDeIntento(0), "no-referrer");
+  assert.equal(referrerDeIntento(1), "no-referrer");
+  assert.equal(referrerDeIntento(2), "strict-origin-when-cross-origin");
+  assert.equal(imagenRota({ complete: true, naturalWidth: 0 }), true);
+  assert.equal(imagenRota({ complete: true, naturalWidth: 1200 }), false);
+  assert.equal(imagenRota({ complete: false, naturalWidth: 0 }), false); // todavía cargando o lazy
+  assert.equal(imagenRota(null), false);
+});
+
+test("la foto de Calzado de seguridad (Voran) es válida y no usa la genérica", () => {
+  const u = "https://www.impotools.com.ar/gestion/ufiles/20262/f20267-6--Voran.jpg";
+  assert.equal(srcImagenProducto(u), u);
+  assert.equal(usaImagenSinFoto(u), false);
+});

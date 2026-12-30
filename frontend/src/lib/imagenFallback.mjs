@@ -102,3 +102,31 @@ export function etiquetaRubro(clave, categoria) {
   };
   return nombres[clave] || (categoria ? String(categoria) : "Producto");
 }
+
+// ---------------------------------------------------------------------------
+// Reintentos de carga. Una foto válida no debe quedar reemplazada por la
+// genérica por un corte momentáneo (red, proveedor lento, error antes de
+// hidratar). Plan: intento 0 = URL tal cual (sin Referer); intento 1 = misma
+// URL con un parámetro para saltear la caché del navegador; intento 2 = igual
+// pero enviando Referer (por si el proveedor lo exige). Recién después de los
+// tres fallos se muestra la genérica.
+export const REINTENTOS_IMAGEN = 2;
+export const ESPERA_REINTENTO_MS = [0, 700, 2000];
+
+/** URL para el intento n (0 = original). No toca data: ni la genérica. */
+export function urlConReintento(url, intento) {
+  if (!intento || typeof url !== "string" || /^data:/i.test(url) || url === IMAGEN_SIN_FOTO) return url;
+  const [base, hash = ""] = url.split("#");
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}rapel_r=${intento}${hash ? "#" + hash : ""}`;
+}
+
+/** Política de Referer para el intento n: sin Referer salvo el último intento. */
+export function referrerDeIntento(intento) {
+  return intento >= REINTENTOS_IMAGEN ? "strict-origin-when-cross-origin" : "no-referrer";
+}
+
+/** true si el <img> terminó de cargar pero no tiene píxeles (rota / no es imagen). */
+export function imagenRota(img) {
+  return Boolean(img) && img.complete === true && !(img.naturalWidth > 0);
+}
