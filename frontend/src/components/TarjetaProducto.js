@@ -23,6 +23,7 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
         <ImagenProducto
           src={producto.imagen}
           alt={producto.nombre}
+          categoria={producto.categoria}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
           padding="p-3"
           className="absolute inset-0 transition duration-300 group-hover:scale-[1.03]"

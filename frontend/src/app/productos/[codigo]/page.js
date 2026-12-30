@@ -221,6 +221,7 @@ export default function ProductoDetalle() {
           <ImagenProducto
             src={productoActual.imagen}
             alt={productoActual.nombre}
+            categoria={productoActual.categoria}
             sizes="(max-width: 768px) 100vw, 50vw"
             padding="p-4 sm:p-8"
           />

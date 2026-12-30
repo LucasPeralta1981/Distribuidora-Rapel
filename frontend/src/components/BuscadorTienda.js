@@ -33,7 +33,7 @@ function SugerenciaTienda({ producto }) {
   return (
     <div className="flex items-center gap-3">
       <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md border border-slate-100 bg-white">
-        <ImagenProducto src={producto.imagen} alt={producto.nombre} sizes="48px" padding="p-1" />
+        <ImagenProducto src={producto.imagen} alt={producto.nombre} categoria={producto.categoria} sizes="48px" padding="p-1" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-medium text-slate-800">{producto.nombre}</span>

@@ -7,6 +7,7 @@ import { API_URL, authFetch, getCurrentUser } from "../../lib/api";
 import { enlaceWhatsApp, mensajeCarrito } from "../../lib/whatsapp";
 import { avisarCambioCarrito } from "../../lib/contadorCarrito";
 import { esCombo } from "../../lib/combos.mjs";
+import MiniaturaCarrito from "../../components/MiniaturaCarrito";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -468,7 +469,11 @@ export default function CarritoPage() {
                         )}
                       </div>
                     ) : (
-                    <div>
+                    <div className="flex min-w-0 gap-4">
+
+                      <MiniaturaCarrito codigo={item.codigo} nombre={item.nombre} imagen={item.imagen} categoria={item.categoria} />
+
+                    <div className="min-w-0">
 
                       <p className="text-sm text-gray-500">
                         Código: {item.codigo}
@@ -491,6 +496,7 @@ export default function CarritoPage() {
                         )}
                       </p>
 
+                    </div>
                     </div>
                     )}
 

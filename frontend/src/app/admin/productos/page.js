@@ -835,7 +835,7 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
           <Campo etiqueta="Precio mayorista B2B (vacío = igual al minorista)"><input type="number" min="0" step="0.01" value={datos.precio_mayorista} onChange={cambia("precio_mayorista")} className="campo text-sm" /></Campo>
           <div className="flex items-end gap-3 sm:col-span-2">
             <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
-              <ImagenProducto src={datos.imagen} alt={datos.nombre} sizes="64px" padding="p-1" />
+              <ImagenProducto src={datos.imagen} alt={datos.nombre} categoria={datos.categoria} sizes="64px" padding="p-1" />
             </div>
             <div className="min-w-0 flex-1"><Campo etiqueta="URL de la imagen (vacía = imagen R.A.P.E.L)"><input value={datos.imagen} onChange={cambia("imagen")} className="campo text-sm" /></Campo></div>
           </div>
