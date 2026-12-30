@@ -102,8 +102,35 @@ Homologación y producción son certificados distintos: primero probar en homolo
 
 ## Límites de esta versión
 
-- Una sola alícuota (21 %) para todo el pedido, envío incluido. Si se venden
-  productos al 10,5 % hace falta separar alícuotas.
+- IVA por alícuota (A y B): cada renglón usa la alícuota de su producto. Se toma
+  del renglón del pedido (los pedidos nuevos guardan `iva` en cada renglón, también
+  los de ofertas/combos); si el pedido es anterior y no la guarda, del producto por
+  código (aunque esté dado de baja); si tampoco hay dato, 21 %. Alícuotas soportadas:
+  0 % (Id 3), 2,5 % (Id 9), 5 % (Id 8), 10,5 % (Id 4), 21 % (Id 5) y 27 % (Id 6);
+  otro valor frena la emisión con un aviso que nombra el producto.
+- Cálculo: el total del pedido es el que se factura. Los importes de los renglones
+  (subtotal menos descuento especial del renglón) se ajustan al total menos el envío
+  prorrateando en centavos (mayor resto), así el cupón, los descuentos generales y
+  un ajuste manual del total se reparten entre los productos según su peso. Por
+  alícuota: neto = total / (1 + alícuota) redondeado a 2 decimales, eligiendo el
+  neto cuyo IVA (neto × alícuota) cierre exacto; si el redondeo no lo permite, el
+  IVA es total − neto (difiere a lo sumo 1 centavo, dentro de la tolerancia de
+  WSFE). Siempre ImpNeto + ImpIVA = ImpTotal y cada AlicIva cumple
+  BaseImp + Importe = total de esa alícuota. El array Iva lleva una entrada por
+  alícuota.
+- Envío: siempre al 21 % (decisión conservadora: el flete nunca declara menos IVA
+  que la tasa general). Si el contador prefiere que el flete accesorio siga la
+  alícuota del bien (p. ej. 10,5 %), se cambia en `ALICUOTA_ENVIO` de
+  `arca_service.py`. No hay recargos en los pedidos; si se agregan, irían al 21 %.
+- Factura C: sin cambios (no discrimina IVA).
+- PDF: la A muestra precio unitario y subtotal sin IVA según la alícuota de cada
+  renglón, "Descuento s/IVA" (o "Ajuste s/IVA") cuando corresponde, neto gravado e
+  IVA por alícuota (IVA 21 %, IVA 10,5 %, ...). La B muestra la leyenda de
+  Transparencia Fiscal con el IVA contenido total. Las facturas emitidas antes de
+  este cambio se siguen viendo al 21 %, como se autorizaron. El comprobante interno
+  muestra el IVA incluido calculado por alícuota.
+- El campo `iva` guardado en el pedido al crearlo (y el que recalcula el ajuste
+  manual del total) sigue siendo informativo al 21 %; la factura no lo usa.
 - Concepto "Productos" (1); moneda pesos.
 - No emite notas de crédito: una factura autorizada se anula con nota de crédito
   (hacerla en "Comprobantes en línea" de ARCA mientras tanto).

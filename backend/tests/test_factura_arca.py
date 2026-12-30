@@ -378,7 +378,11 @@ class EmisionFactura(BaseArca):
         self.assertEqual((factura["letra"], factura["cbte_tipo"]), ("B", 6))
         self.assertEqual(factura["numero_fiscal"], "00003-00000023")
         self.assertEqual((factura["cae"], factura["cae_vencimiento"]), ("76123456789012", "20270108"))
-        self.assertEqual(factura["importes_fiscales"], {"total": 484.0, "neto": 400.0, "iva": 84.0, "alicuota": 21})
+        fiscales = factura["importes_fiscales"]
+        self.assertEqual({k: fiscales[k] for k in ("total", "neto", "iva", "alicuota")},
+                         {"total": 484.0, "neto": 400.0, "iva": 84.0, "alicuota": 21})
+        self.assertEqual(fiscales["alicuotas"], [{"alicuota": 21.0, "id": 5, "base": 400.0, "iva": 84.0,
+                                                  "total": 484.0}])
         self.assertEqual(factura["ambiente"], "HOMOLOGACION")
         self.assertFalse(factura["valida_fiscal"])
         sobre = ws.sobre("FECAESolicitar")

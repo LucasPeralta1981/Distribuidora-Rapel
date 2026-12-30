@@ -286,7 +286,9 @@ def crear_desde_carrito(
             "precio": float(precio),
             "precio_unitario": float(precio),
             "cantidad": cantidad,
-            "subtotal": float(subtotal_item)
+            "subtotal": float(subtotal_item),
+            # Alícuota de IVA del producto al vender (la usa la factura electrónica).
+            "iva": producto.get("iva", 21) if producto.get("iva") is not None else 21,
         })
         if descuentos:
             linea = calcular_linea(descuentos, producto, subtotal_item)
