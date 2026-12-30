@@ -5,7 +5,7 @@ import { API_URL, authFetch } from "../../../lib/api";
 import { BuscadorProducto, BuscadorProveedor, buscarProductosAdmin } from "../../../components/BuscadoresAdmin";
 import { normalizar } from "../../../lib/autocompletar.mjs";
 
-const CATEGORIAS_CARGA = ["Herramientas", "Lubricantes", "Neumáticos", "Repuestos"];
+const CATEGORIAS_CARGA = ["Herramientas", "Lubricantes", "Neumáticos", "Repuestos", "Revestimientos", "Calzado de seguridad"];
 
 export default function CargarProductoPage() {
   return <Suspense fallback={<div className="p-6 text-sm text-slate-600">Preparando la carga del producto…</div>}><CargarProductoContenido /></Suspense>;
@@ -332,6 +332,8 @@ function CargarProductoContenido() {
               <option value="Lubricantes">Lubricantes</option>
               <option value="Neumáticos">Neumáticos</option>
               <option value="Repuestos">Repuestos</option>
+              <option value="Revestimientos">Revestimientos</option>
+              <option value="Calzado de seguridad">Calzado de seguridad</option>
             </select>
           </div>
 

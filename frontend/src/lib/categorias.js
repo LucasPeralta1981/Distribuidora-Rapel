@@ -7,4 +7,6 @@ export const CATEGORIAS = [
   { nombre: "Grasas", imagen: "/categorias/grasas.webp", descripcion: "Grasas para mantenimiento y maquinaria" },
   { nombre: "Refrigerantes", imagen: "/categorias/refrigerantes.webp", descripcion: "Líquidos refrigerantes y anticongelantes" },
   { nombre: "Urea AdBlue", imagen: "/categorias/urea.webp", descripcion: "Urea automotriz para motores diésel" },
+  { nombre: "Revestimientos", imagen: "/categorias/revestimientos.webp", descripcion: "Wall panel, pisos y zócalos SPC, vinílicos y piedra flexible" },
+  { nombre: "Calzado de seguridad", imagen: "/categorias/calzado-seguridad.webp", descripcion: "Botines con puntera de acero" },
 ];
