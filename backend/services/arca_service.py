@@ -88,6 +88,19 @@ DOC_TIPOS = {"CUIT": 80, "CUIL": 86, "DNI": 96, "SIN_IDENTIFICAR": 99}
 NOMBRES_DOC = {80: "CUIT", 86: "CUIL", 96: "DNI", 99: "Sin identificar"}
 
 ALICUOTA_IVA_21 = 5  # Id de alícuota 21 % en WSFE
+# Alícuotas de IVA (porcentaje) -> Id de WSFE (FEParamGetTiposIva).
+ALICUOTAS_IVA = {
+    Decimal("0"): 3,
+    Decimal("2.5"): 9,
+    Decimal("5"): 8,
+    Decimal("10.5"): 4,
+    Decimal("21"): 5,
+    Decimal("27"): 6,
+}
+ALICUOTA_GENERAL = Decimal("21")
+# El envío (flete) se factura siempre al 21 %: criterio conservador, nunca declara
+# menos IVA. Ver ARCA_CONFIGURACION.md (Límites).
+ALICUOTA_ENVIO = ALICUOTA_GENERAL
 CONCEPTO_PRODUCTOS = 1
 
 # Código de error de WSFE cuando el número no es el próximo a autorizar.
@@ -284,22 +297,165 @@ def _dinero(valor) -> Decimal:
     return Decimal(str(valor or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def calcular_importes(total, letra: str) -> dict:
+def normalizar_alicuota(valor, codigo: str = "") -> Decimal:
+    """Alícuota de IVA en porcentaje (21, 10.5, ...). Vacía = 21 %. Otra no soportada = error."""
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        return ALICUOTA_GENERAL
+    try:
+        alicuota = Decimal(str(valor).replace("%", "").replace(",", ".").strip())
+    except Exception:
+        alicuota = None
+    if alicuota is not None and alicuota.is_finite():
+        for conocida in ALICUOTAS_IVA:
+            if alicuota == conocida:
+                return conocida
+    referencia = f" del producto {codigo}" if codigo else ""
+    raise ArcaDatosInvalidos(
+        f"La alícuota de IVA{referencia} ({valor}) no es válida: usá 0, 2,5, 5, 10,5, 21 o 27"
+    )
+
+
+def _texto_alicuota(alicuota) -> str:
+    """21 -> '21', 10.5 -> '10,5' (para leyendas)."""
+    alicuota = Decimal(str(alicuota))
+    return (f"{alicuota.normalize():f}").replace(".", ",")
+
+
+def _repartir_centavos(total: int, pesos: list) -> list:
+    """Reparte ``total`` centavos en proporción a ``pesos`` (mayor resto). La suma es exacta."""
+    pesos = [max(Decimal(str(p)), Decimal(0)) for p in pesos]
+    suma = sum(pesos)
+    if not pesos:
+        return []
+    if suma <= 0:
+        pesos = [Decimal(1)] * len(pesos)
+        suma = Decimal(len(pesos))
+    exactos = [Decimal(total) * p / suma for p in pesos]
+    partes = [int(e.to_integral_value(rounding="ROUND_FLOOR")) for e in exactos]
+    resto = total - sum(partes)
+    orden = sorted(range(len(pesos)), key=lambda i: (exactos[i] - partes[i], pesos[i]), reverse=True)
+    paso = 1 if resto >= 0 else -1
+    for i in range(abs(resto)):
+        partes[orden[i % len(orden)]] += paso
+    return partes
+
+
+def _neto_de(total_c: int, alicuota: Decimal) -> tuple[int, int]:
+    """(neto, iva) en centavos de un importe con IVA incluido; neto + iva == total.
+
+    Busca, cerca de total / (1 + alícuota), el neto cuyo IVA redondeado
+    (neto x alícuota) cierra exacto con el total. Si no existe (saltos de
+    redondeo), usa iva = total - neto: difiere a lo sumo 1 centavo de
+    neto x alícuota, dentro de la tolerancia de WSFE.
+    """
+    tasa = alicuota / Decimal(100)
+    base = int((Decimal(total_c) / (1 + tasa)).to_integral_value(rounding=ROUND_HALF_UP))
+    for neto in (base, base - 1, base + 1):
+        iva = int((Decimal(neto) * tasa).to_integral_value(rounding=ROUND_HALF_UP))
+        if neto >= 0 and neto + iva == total_c:
+            return neto, iva
+    return base, total_c - base
+
+
+def _centavos(valor) -> int:
+    return int((_dinero(valor) * 100).to_integral_value(rounding=ROUND_HALF_UP))
+
+
+def _pesos_c(centavos: int) -> Decimal:
+    return (Decimal(centavos) / 100).quantize(Decimal("0.01"))
+
+
+def calcular_importes(total, letra: str, renglones=None, envio=0) -> dict:
     """Importes del comprobante a partir del total final (precios con IVA incluido).
 
-    A y B discriminan IVA 21 % (neto = total / 1,21); C no discrimina IVA.
-    Siempre se cumple neto + iva == total.
+    ``renglones``: lista de {"importe": con IVA y descuentos propios del renglón,
+    "alicuota": 21, 10.5, ...} en el orden del pedido. ``envio``: costo de envío
+    con IVA (va al 21 %). Lo que falte o sobre entre esos importes y el total
+    (cupón, ajuste manual) se prorratea entre los renglones de productos.
+
+    A y B discriminan IVA por alícuota; C no discrimina IVA. Siempre se cumple
+    neto + iva == total y, por alícuota, base + iva == total de esa alícuota.
     """
     total = _dinero(total)
     if total <= 0:
         raise ArcaDatosInvalidos("El pedido no tiene importe para facturar")
-    if letra in ("A", "B"):
-        neto = (total / Decimal("1.21")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        iva = total - neto
+    if letra not in ("A", "B"):
+        return {"total": total, "neto": total, "iva": Decimal("0.00"), "alicuota": 0,
+                "alicuotas": [], "renglones": [], "envio": None}
+
+    total_c = _centavos(total)
+    envio_c = max(_centavos(envio), 0)
+    lineas = []  # (indice | "envio", alicuota, peso en centavos)
+    for indice, renglon in enumerate(renglones or []):
+        alicuota = normalizar_alicuota(renglon.get("alicuota"), renglon.get("codigo", ""))
+        lineas.append((indice, alicuota, max(_centavos(renglon.get("importe")), 0)))
+    productos = lineas
+    if not productos or sum(p for _, _, p in productos) <= 0:
+        # Pedido sin renglones útiles (muy viejo o cargado a mano): todo al 21 %.
+        finales = [("total", ALICUOTA_GENERAL, total_c)]
+    elif envio_c <= total_c:
+        partes = _repartir_centavos(total_c - envio_c, [p for _, _, p in productos])
+        finales = [(i, a, c) for (i, a, _), c in zip(productos, partes)]
+        if envio_c:
+            finales.append(("envio", ALICUOTA_ENVIO, envio_c))
     else:
-        neto = total
-        iva = Decimal("0.00")
-    return {"total": total, "neto": neto, "iva": iva, "alicuota": 21 if letra in ("A", "B") else 0}
+        # El total quedó por debajo del envío (ajuste manual): se prorratea todo.
+        todos = productos + [("envio", ALICUOTA_ENVIO, envio_c)]
+        partes = _repartir_centavos(total_c, [p for _, _, p in todos])
+        finales = [(i, a, c) for (i, a, _), c in zip(todos, partes)]
+
+    grupos = {}
+    for indice, alicuota, centavos in finales:
+        grupos.setdefault(alicuota, []).append((indice, centavos))
+
+    alicuotas = []
+    detalle = {}
+    for alicuota in sorted(grupos, reverse=True):
+        miembros = grupos[alicuota]
+        total_g = sum(c for _, c in miembros)
+        neto_g, iva_g = _neto_de(total_g, alicuota)
+        # Neto por renglón: proporcional y con suma exacta al neto de la alícuota.
+        netos = _repartir_centavos(neto_g, [c for _, c in miembros])
+        for (indice, centavos), neto_r in zip(miembros, netos):
+            detalle[indice] = {"alicuota": float(alicuota), "total": _pesos_c(centavos), "neto": _pesos_c(neto_r)}
+        alicuotas.append({
+            "alicuota": float(alicuota),
+            "id": ALICUOTAS_IVA[alicuota],
+            "base": _pesos_c(neto_g),
+            "iva": _pesos_c(iva_g),
+            "total": _pesos_c(total_g),
+        })
+
+    neto = sum((a["base"] for a in alicuotas), Decimal("0.00"))
+    iva = sum((a["iva"] for a in alicuotas), Decimal("0.00"))
+    lineas_salida = [
+        {"indice": i, **detalle[i]} for i in sorted(k for k in detalle if isinstance(k, int))
+    ]
+    unica = alicuotas[0]["alicuota"] if len(alicuotas) == 1 else None
+    if unica is not None and float(unica).is_integer():
+        unica = int(unica)
+    return {
+        "total": total,
+        "neto": neto,
+        "iva": iva,
+        "alicuota": unica,
+        "alicuotas": alicuotas,
+        "renglones": lineas_salida,
+        "envio": detalle.get("envio"),
+    }
+
+
+def importes_serializables(importes: dict) -> dict:
+    """Los importes con Decimal pasados a float (para Mongo y JSON)."""
+    def convertir(valor):
+        if isinstance(valor, Decimal):
+            return float(valor)
+        if isinstance(valor, dict):
+            return {k: convertir(v) for k, v in valor.items()}
+        if isinstance(valor, list):
+            return [convertir(v) for v in valor]
+        return valor
+    return convertir(importes)
 
 
 def validar_receptor(letra: str, doc_tipo: int, doc_nro: str, condicion_receptor: str):
@@ -586,12 +742,16 @@ def armar_detalle(numero: int, fecha: str, doc_tipo: int, doc_nro: str, importes
 
     iva = ""
     if letra in ("A", "B"):
-        iva = (
-            "<ar:Iva><ar:AlicIva>"
-            f"<ar:Id>{ALICUOTA_IVA_21}</ar:Id><ar:BaseImp>{f(importes['neto'])}</ar:BaseImp>"
-            f"<ar:Importe>{f(importes['iva'])}</ar:Importe>"
-            "</ar:AlicIva></ar:Iva>"
-        )
+        alicuotas = importes.get("alicuotas") or [
+            {"id": ALICUOTA_IVA_21, "base": importes["neto"], "iva": importes["iva"]}
+        ]
+        iva = "<ar:Iva>" + "".join(
+            "<ar:AlicIva>"
+            f"<ar:Id>{a['id']}</ar:Id><ar:BaseImp>{f(a['base'])}</ar:BaseImp>"
+            f"<ar:Importe>{f(a['iva'])}</ar:Importe>"
+            "</ar:AlicIva>"
+            for a in alicuotas
+        ) + "</ar:Iva>"
     return (
         "<ar:FECAEDetRequest>"
         f"<ar:Concepto>{CONCEPTO_PRODUCTOS}</ar:Concepto>"

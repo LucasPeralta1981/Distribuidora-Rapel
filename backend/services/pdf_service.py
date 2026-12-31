@@ -376,10 +376,24 @@ def generar_factura_pdf(
               _importe(item.get("precio", "")), _importe(item.get("subtotal", ""))]
              for item in pedido.get("items", [])]
 
+    etiqueta_iva, iva_pedido = "IVA:", pedido.get("iva", 0)
+    if pedido.get("iva_incluido"):
+        etiqueta_iva = "IVA incluido (21%):"
+        try:
+            # IVA contenido según la alícuota de cada producto (21 %, 10,5 %, ...).
+            from services.factura_electronica_service import importes_pedido
+            from services.arca_service import _texto_alicuota
+            contenido = importes_pedido(pedido, "B")
+            iva_pedido = float(contenido["iva"])
+            textos = " y ".join(f"{_texto_alicuota(a['alicuota'])}%" for a in contenido["alicuotas"])
+            etiqueta_iva = f"IVA incluido ({textos}):"
+        except Exception:
+            pass
+
     def dibujar_pie(c, x, y, ancho, alto):
         renglones = [("Subtotal:", _importe(pedido.get("subtotal", 0))),
                      ("Descuento:", _importe(pedido.get("descuento", 0))),
-                     (("IVA incluido (21%):" if pedido.get("iva_incluido") else "IVA:"), _importe(pedido.get("iva", 0)))]
+                     (etiqueta_iva, _importe(iva_pedido))]
         if float(pedido.get("costo_envio", 0) or 0) > 0:
             renglones.append(("Envío:", _importe(pedido["costo_envio"])))
         renglones.append(("TOTAL:", _importe(pedido.get("total", 0))))
@@ -454,8 +468,27 @@ def generar_factura_electronica_pdf(factura, pedido):
         (("Condición de venta:", "Contado"), ("Pedido:", factura.get("pedido_id"))),
     ]
 
-    # Detalle (en factura A los precios van sin IVA)
-    divisor = 1.21 if es_a else 1.0
+    # Detalle (en factura A los precios van sin IVA, cada renglón según su alícuota)
+    from services.arca_service import _texto_alicuota
+
+    alicuotas = list(importes.get("alicuotas") or [])
+    if es_a and not alicuotas:
+        # Facturas emitidas antes de discriminar por alícuota: todo al 21 %.
+        alicuotas = [{"alicuota": 21, "base": importes.get("neto"), "iva": importes.get("iva")}]
+    fiscal_por_renglon = {r.get("indice"): r for r in (importes.get("renglones") or []) if isinstance(r, dict)}
+    fiscal_envio = importes.get("envio") or {}
+    alic_envio = fiscal_envio.get("alicuota", 21)
+
+    def _neto_renglon(bruto, alicuota, fiscal):
+        # Sin descuento en el renglón: el neto fiscal exacto (así los renglones suman el neto gravado).
+        if fiscal and abs(float(fiscal.get("total") or 0) - float(bruto or 0)) < 0.005:
+            return float(fiscal.get("neto") or 0)
+        return _neto(bruto, alicuota)
+
+    def _neto(valor, alicuota):
+        tasa = 1 + float(alicuota or 0) / 100
+        return round(float(valor or 0) / tasa + 1e-9, 2)
+
     if es_a:
         columnas = [("Código", 86, "K"), ("Producto / Servicio", 0, "L"), ("Cant.", 34, "R"),
                     ("Precio unit. s/IVA", 82, "R"), ("Alíc. IVA", 44, "C"), ("Subtotal s/IVA", 82, "R")]
@@ -466,28 +499,47 @@ def generar_factura_electronica_pdf(factura, pedido):
     columnas = [(t, a or flexible, al) for t, a, al in columnas]
 
     filas = []
-    for item in pedido.get("items", []):
-        precio = float(item.get("precio", item.get("precio_unitario", 0)) or 0) / divisor
-        subtotal = float(item.get("subtotal", 0) or 0) / divisor
+    suma_renglones = 0.0
+    for indice, item in enumerate(pedido.get("items", [])):
+        precio = float(item.get("precio", item.get("precio_unitario", 0)) or 0)
+        subtotal = float(item.get("subtotal", 0) or 0)
+        if es_a:
+            fiscal = fiscal_por_renglon.get(indice) or {}
+            alicuota = fiscal.get("alicuota", 21)
+            precio, subtotal = _neto(precio, alicuota), _neto_renglon(subtotal, alicuota, fiscal)
+            suma_renglones += subtotal
         fila = [item.get("codigo", ""), item.get("nombre", ""), item.get("cantidad", ""), _pesos(precio)]
         if es_a:
-            fila.append("21%")
+            fila.append(f"{_texto_alicuota(alicuota)}%")
         fila.append(_pesos(subtotal))
         filas.append(fila)
     envio = float(pedido.get("costo_envio", 0) or 0)
     if envio > 0:
-        fila = ["", "Envío", "1", _pesos(envio / divisor)] + (["21%"] if es_a else []) + [_pesos(envio / divisor)]
+        if es_a:
+            envio = _neto_renglon(envio, alic_envio, fiscal_envio)
+            suma_renglones += envio
+        fila = (["", "Envío", "1", _pesos(envio)] + ([f"{_texto_alicuota(alic_envio)}%"] if es_a else [])
+                + [_pesos(envio)])
         filas.append(fila)
 
-    descuento = float(pedido.get("descuento", 0) or 0)
     totales = []
-    if descuento > 0:
-        totales.append(("Descuento" + (" s/IVA" if es_a else "") + ":", "- " + _pesos(descuento / divisor)))
     if es_a:
-        totales += [("Importe neto gravado:", _pesos(importes.get("neto"))),
-                    ("IVA 21%:", _pesos(importes.get("iva"))),
-                    ("Importe otros tributos:", _pesos(0))]
+        # Descuentos (cupón, especiales) y ajustes, sin IVA: lo que separa los renglones del neto.
+        diferencia = round(suma_renglones - float(importes.get("neto") or 0), 2)
+        if diferencia > 0.004:
+            totales.append(("Descuento s/IVA:", "- " + _pesos(diferencia)))
+        elif diferencia < -0.004:
+            totales.append(("Ajuste s/IVA:", "+ " + _pesos(-diferencia)))
+        totales.append(("Importe neto gravado:", _pesos(importes.get("neto"))))
+        for alic in alicuotas:
+            totales.append((f"IVA {_texto_alicuota(alic.get('alicuota', 21))}%:", _pesos(alic.get("iva"))))
+        totales.append(("Importe otros tributos:", _pesos(0)))
+    else:
+        descuento = float(pedido.get("descuento", 0) or 0)
+        if descuento > 0:
+            totales.append(("Descuento:", "- " + _pesos(descuento)))
     totales.append(("IMPORTE TOTAL:", _pesos(importes.get("total"))))
+    texto_alicuotas = " y ".join(f"{_texto_alicuota(a.get('alicuota', 21))}%" for a in alicuotas)
 
     def dibujar_pie(c, x, y, ancho, alto):
         arriba = y + alto
@@ -511,8 +563,10 @@ def generar_factura_electronica_pdf(factura, pedido):
             ]))
             _dibujar(c, leyenda, x, arriba, ancho_izq)
         elif es_a:
+            plural = "s" if len(alicuotas) > 1 else ""
             _dibujar(c, Paragraph("Precios unitarios y subtotales expresados sin IVA. "
-                                  "Alícuota de IVA aplicada: 21%.", E_CHICO_GRIS), x, arriba, ancho_izq)
+                                  f"Alícuota{plural} de IVA aplicada{plural}: {texto_alicuotas}.",
+                                  E_CHICO_GRIS), x, arriba, ancho_izq)
 
         # Franja inferior: QR + autorización + CAE
         alto_franja = 92
@@ -548,7 +602,7 @@ def generar_factura_electronica_pdf(factura, pedido):
         _, alto_cae = caja_cae.wrap(210, 200)
         caja_cae.drawOn(c, x + ancho - 210, y_franja + (alto_franja - alto_cae) / 2)
 
-    alto_pie = 186 if es_a else 166
+    alto_pie = (186 + 16 * max(len(totales) - 5, 0)) if es_a else 166
     codigo = f"COD. {int(factura.get('cbte_tipo', 0) or 0):03d}"
     return _render_comprobante(
         banner=banner, emisor_lineas=emisor_lineas, titulo_emisor=titulo_emisor, letra=letra,

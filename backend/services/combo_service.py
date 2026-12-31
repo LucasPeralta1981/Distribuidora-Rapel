@@ -350,6 +350,7 @@ def renglones_pedido(resuelto: dict, cantidad: int, linea: int) -> tuple[list[di
             "precio_unitario": float(unitario),
             "cantidad": unidades,
             "subtotal": float(sub),
+            "iva": producto.get("iva", 21) if producto.get("iva") is not None else 21,
             "combo": dict(datos_combo),
         })
 

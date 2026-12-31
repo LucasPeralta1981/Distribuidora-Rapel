@@ -85,6 +85,51 @@ def receptor_sugerido(pedido: dict, cliente: dict | None = None) -> dict:
     }
 
 
+def _alicuota_guardada(item):
+    for campo in ("iva", "alicuota_iva", "alicuota"):
+        valor = item.get(campo)
+        if valor is not None and not (isinstance(valor, str) and not valor.strip()):
+            return valor
+    return None
+
+
+def renglones_fiscales(pedido: dict) -> list[dict]:
+    """Renglones del pedido con su importe final (con IVA) y su alícuota.
+
+    La alícuota sale del renglón si el pedido la guardó; si no, del producto
+    (por código, aunque esté dado de baja); si tampoco, 21 %.
+    """
+    items = [i for i in (pedido.get("items") or []) if isinstance(i, dict)]
+    faltan = sorted({str(i.get("codigo")) for i in items if _alicuota_guardada(i) is None and i.get("codigo")})
+    por_codigo = {}
+    if faltan:
+        try:
+            for producto in db.productos.find({"codigo": {"$in": faltan}}, {"codigo": 1, "iva": 1}):
+                por_codigo[str(producto.get("codigo"))] = producto.get("iva")
+        except Exception:
+            por_codigo = {}
+    renglones = []
+    for item in items:
+        alicuota = _alicuota_guardada(item)
+        if alicuota is None:
+            alicuota = por_codigo.get(str(item.get("codigo")))
+        try:
+            importe = float(item.get("subtotal") or 0) - float(item.get("descuento_especial") or 0)
+        except (TypeError, ValueError):
+            importe = 0
+        renglones.append({"codigo": str(item.get("codigo") or ""), "importe": max(importe, 0),
+                          "alicuota": alicuota})
+    return renglones
+
+
+def importes_pedido(pedido: dict, letra: str) -> dict:
+    """Importes fiscales del pedido (IVA discriminado por alícuota en A y B)."""
+    renglones = renglones_fiscales(pedido) if letra in ("A", "B") else None
+    return arca_service.calcular_importes(
+        pedido.get("total", 0), letra, renglones, pedido.get("costo_envio") or 0
+    )
+
+
 def _verificar_pedido(pedido):
     if not pedido:
         raise PedidoNoFacturable("Pedido no encontrado")
@@ -128,9 +173,9 @@ def previa(pedido_id, config=None) -> dict:
     }
     if config["configurado"]:
         letra = arca_service.tipo_comprobante(config["condicion_iva"], receptor["condicion_iva_receptor"])
-        importes = arca_service.calcular_importes(pedido.get("total", 0), letra)
+        importes = importes_pedido(pedido, letra)
         salida["letra"] = letra
-        salida["importes"] = {k: float(v) for k, v in importes.items()}
+        salida["importes"] = arca_service.importes_serializables(importes)
     return salida
 
 
@@ -178,7 +223,7 @@ def emitir(pedido_id, datos_receptor: dict, usuario=None, config=None) -> dict:
         raise ArcaDatosInvalidos("Tipo de documento inválido (CUIT, CUIL, DNI o sin identificar)")
     letra = arca_service.tipo_comprobante(config["condicion_iva"], condicion)
     doc_nro = arca_service.validar_receptor(letra, doc_tipo, datos_receptor.get("doc_nro"), condicion)
-    importes = arca_service.calcular_importes(pedido.get("total", 0), letra)
+    importes = importes_pedido(pedido, letra)
     cbte_tipo = arca_service.TIPOS_COMPROBANTE[letra]
 
     if not _tomar_bloqueo(oid):
@@ -198,7 +243,7 @@ def emitir(pedido_id, datos_receptor: dict, usuario=None, config=None) -> dict:
             if consulta:
                 cbte_tipo = tipo_previo
                 letra = arca_service.LETRA_POR_TIPO[cbte_tipo]
-                importes = arca_service.calcular_importes(pedido.get("total", 0), letra)
+                importes = importes_pedido(pedido, letra)
                 condicion = pendiente.get("condicion_iva") or condicion
                 doc_tipo = int(pendiente.get("doc_tipo") or doc_tipo)
                 doc_nro = str(pendiente.get("doc_nro") or arca_service.solo_digitos(consulta.get("doc_nro")) or "0")
@@ -288,7 +333,7 @@ def _guardar_factura(pedido, config, letra, cbte_tipo, autorizado, importes, con
         "cae_vencimiento": autorizado.get("cae_vencimiento", ""),
         "fecha_comprobante": fecha,
         "ambiente": "PRODUCCION" if config["produccion"] else "HOMOLOGACION",
-        "importes_fiscales": {k: float(v) for k, v in importes.items()},
+        "importes_fiscales": arca_service.importes_serializables(importes),
         "receptor": {
             "condicion_iva": condicion,
             "condicion_iva_texto": arca_service.NOMBRES_CONDICION.get(condicion, condicion),
