@@ -100,7 +100,7 @@ export default function Home() {
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-100/85">
               <li className="flex items-center gap-2"><Punto /> Compra online</li>
-              <li className="flex items-center gap-2"><Punto /> Productos a pedido</li>
+              <li className="flex items-center gap-2"><Punto /> Entrega en el día o al día siguiente</li>
               <li className="flex items-center gap-2"><Punto /> Atención por WhatsApp</li>
             </ul>
           </div>

@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { pedidoAdmin } from "../../../lib/admin";
 import { fechaHora, pesos, porcentaje } from "../../../lib/etapa2.mjs";
 import { AvisoAdmin, EncabezadoAdmin, errorAdmin, useCargaAdmin } from "../../../components/PanelAdmin";
+import LogisticaProveedores from "../../../components/LogisticaProveedores";
 
 const VACIO = { empresa: "", contacto: "", email: "", telefono: "", cuit: "", sitio_web: "", conector: "", notas: "" };
 const ESTADOS_CORRIDA = {
@@ -91,7 +92,7 @@ export default function ProveedoresPage() {
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <EncabezadoAdmin
         titulo="Proveedores y sincronización"
-        descripcion="Proveedores, su conector automático y el registro de cada sincronización de stock y precio. Las ofertas de cada producto se cargan en el Comparador."
+        descripcion="Proveedores, plazos de entrega y flete por bulto, su conector automático y el registro de cada sincronización de stock y precio. Las ofertas de cada producto se cargan en el Comparador."
       >
         <button type="button" className="btn btn-fantasma btn-sm" onClick={cargar}>Actualizar</button>
       </EncabezadoAdmin>
@@ -143,6 +144,8 @@ export default function ProveedoresPage() {
           ) : <p className="mt-2 text-sm text-slate-500">Todavía no hay proveedores.</p>}
         </section>
       </div>
+
+      <LogisticaProveedores />
 
       <section className="tarjeta mt-6 p-4" aria-label="Sincronización">
         <h2 className="font-bold text-slate-900">Sincronización con proveedores</h2>

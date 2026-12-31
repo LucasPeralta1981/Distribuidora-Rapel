@@ -163,6 +163,9 @@ export function agruparPorProveedor(renglones = []) {
         proveedor: nombre || "Proveedor sin asignar",
         telefono: oferta?.proveedor_telefono || "",
         contacto: oferta?.proveedor_contacto || "",
+        // Interno (no va en la nota al proveedor): flete por bulto y hora de corte.
+        flete_bulto: Number.isFinite(Number(oferta?.flete_bulto)) && oferta?.flete_bulto !== null && oferta?.flete_bulto !== "" ? Number(oferta.flete_bulto) : null,
+        hora_corte: oferta?.hora_corte || "",
         items: [],
         total: 0,
         costos_incompletos: false,

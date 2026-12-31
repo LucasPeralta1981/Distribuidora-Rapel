@@ -13,7 +13,7 @@ from services.margen_service import (
     filtro_masivo,
     validar_coeficiente,
 )
-from services import auditoria_service, catalogo_service
+from services import auditoria_service, catalogo_service, entrega_service
 from services.precio_service import producto_para_usuario, productos_para_usuario
 from services.security_service import obtener_usuario_opcional, verificar_admin
 
@@ -50,6 +50,25 @@ class EdicionProducto(BaseModel):
     unidad_medida: str | None = Field(default=None, max_length=20)
     iva: float | None = Field(default=None, ge=0, le=100)
     venta_minima: int | None = Field(default=None, gt=0)
+    # Plazo de entrega propio del producto ("" = el de su proveedor). Ej.: un
+    # lubricante de Castelli que está en Tandil -> "inmediato".
+    plazo_entrega: Literal["", "inmediato", "mismo_dia", "dia_siguiente"] | None = None
+
+
+class DisponibleTienda(BaseModel):
+    """Interruptor "Disponible en la tienda" de un producto (campo ``activo``)."""
+    disponible: bool
+    motivo: str | None = Field(default=None, max_length=500)
+
+
+def _con_entrega(items, con_proveedor: bool = False):
+    """Suma el plazo de entrega (sin datos internos) a productos de la tienda."""
+    lista = list(items)
+    try:
+        config = entrega_service.obtener_config(db)
+    except Exception:
+        return lista
+    return entrega_service.agregar_entrega(lista, config, con_proveedor=con_proveedor)
 
 
 class CambioPrecio(BaseModel):
@@ -90,6 +109,9 @@ class CambioEstadoMasivo(BaseModel):
     proveedor: str | None = Field(default=None, max_length=120)
     texto: str | None = Field(default=None, max_length=200)
     codigos: list[str] | None = Field(default=None, max_length=5000)
+    # Mismos filtros extra que la tabla del panel (venta habilitada / solo consulta, sin SKU).
+    venta: Literal["habilitada", "consulta"] | None = None
+    sin_sku: bool = False
     accion: Literal["habilitar_venta", "solo_consulta", "mostrar", "ocultar"]
     # Para habilitar/solo consulta: sobre qué productos (mostrar = inactivos, ocultar = activos).
     estado: Literal["activos", "inactivos", "todos"] = "activos"
@@ -129,7 +151,7 @@ def _coeficiente_pedido(coeficiente, porcentaje, obligatorio: bool):
 def listar_productos(
     usuario: dict | None = Depends(obtener_usuario_opcional)
 ):
-    return productos_para_usuario(db.productos.find({"activo": True}), usuario)
+    return _con_entrega(productos_para_usuario(db.productos.find({"activo": True}), usuario))
 
 
 # =====================================
@@ -168,7 +190,9 @@ def listado_productos(
         precio_max=precio_max, orden=orden,
     )
     parametros["facetas"] = facetas
-    return catalogo_service.listar(db.productos, parametros, usuario)
+    respuesta = catalogo_service.listar(db.productos, parametros, usuario)
+    respuesta["items"] = _con_entrega(respuesta.get("items") or [])
+    return respuesta
 
 
 # =====================================
@@ -270,7 +294,7 @@ def productos_destacados(
     ).sort([("_id", 1)])
     if limite:
         cursor = cursor.limit(limite)
-    return productos_para_usuario(cursor, usuario)
+    return _con_entrega(productos_para_usuario(cursor, usuario))
 
 
 # =====================================
@@ -333,7 +357,7 @@ def buscar_productos(
 
     productos.extend(productos_para_usuario(resultados, usuario))
 
-    return productos
+    return _con_entrega(productos)
 
 
 # =====================================
@@ -357,7 +381,7 @@ def productos_por_categoria(
 
     productos.extend(productos_para_usuario(resultados, usuario))
 
-    return productos
+    return _con_entrega(productos)
 
 
 # =====================================
@@ -384,7 +408,7 @@ def obtener_producto(
             detail="Producto no encontrado"
         )
 
-    return producto_para_usuario(producto, usuario)
+    return _con_entrega([producto_para_usuario(producto, usuario)], con_proveedor=True)[0]
 
 
 # =====================================
@@ -602,7 +626,8 @@ def filtro_estado_masivo(datos: CambioEstadoMasivo) -> tuple[dict, dict]:
         "proveedor": datos.proveedor, "buscar": datos.texto,
     }
     codigos = [str(c).strip() for c in (datos.codigos or []) if str(c).strip()]
-    if not any(str(v or "").strip() for v in criterios.values()) and not codigos:
+    extras = {"venta": datos.venta, "sin_sku": datos.sin_sku}
+    if not any(str(v or "").strip() for v in criterios.values()) and not codigos and not datos.venta and not datos.sin_sku:
         raise HTTPException(
             status_code=400,
             detail="Elegí al menos un filtro (categoría, rubro, marca, proveedor, texto o códigos).",
@@ -614,6 +639,7 @@ def filtro_estado_masivo(datos: CambioEstadoMasivo) -> tuple[dict, dict]:
     else:
         estado = datos.estado
     parametros = {clave: valor for clave, valor in criterios.items() if str(valor or "").strip()}
+    parametros.update({clave: valor for clave, valor in extras.items() if valor})
     parametros["estado"] = estado
     condiciones = [catalogo_service.armar_filtro(parametros, admin=True)]
     if codigos:
@@ -696,6 +722,7 @@ def cambiar_estado_masivo(
         clave: valor for clave, valor in {
             "categoria": datos.categoria, "rubro": datos.rubro or datos.subcategoria or datos.tipo,
             "marca": datos.marca, "proveedor": datos.proveedor, "texto": datos.texto,
+            "venta": datos.venta, "sin_sku": datos.sin_sku or None,
             "estado": datos.estado if datos.accion in ("habilitar_venta", "solo_consulta") else None,
             "codigos": len(datos.codigos or []) or None,
         }.items() if valor not in (None, "")
@@ -816,6 +843,39 @@ def editar_producto(
             raise HTTPException(status_code=404, detail="Producto no encontrado")
         db.productos.update_one({"_id": oculto["_id"]}, {"$set": cambios})
     return {"ok": True, "mensaje": "Producto actualizado", "cambios": sorted(cambios)}
+
+
+@router.patch("/{codigo}/tienda")
+def cambiar_disponible_tienda(
+    codigo: str,
+    datos: DisponibleTienda,
+    usuario: dict = Depends(verificar_admin)
+):
+    """Interruptor "Disponible en la tienda" de un producto (campo ``activo``).
+
+    No disponible = no se ve en la tienda pero sigue en el panel (filtro
+    "No disponibles"). No toca precio, venta habilitada ni solo consulta.
+    """
+    activo = db.productos.find_one({"codigo": codigo, "activo": True}, {"_id": 1})
+    if datos.disponible:
+        if activo:
+            return {"ok": True, "codigo": codigo, "disponible": True, "cambio": False}
+        candidatos = list(db.productos.find({"codigo": codigo}, {"_id": 1}).sort([("_id", -1)]).limit(1))
+        if not candidatos:
+            raise HTTPException(status_code=404, detail="Producto no encontrado")
+        db.productos.update_one({"_id": candidatos[0]["_id"]}, {"$set": {"activo": True}})
+    else:
+        if not activo:
+            if not db.productos.find_one({"codigo": codigo}, {"_id": 1}):
+                raise HTTPException(status_code=404, detail="Producto no encontrado")
+            return {"ok": True, "codigo": codigo, "disponible": False, "cambio": False}
+        db.productos.update_many({"codigo": codigo, "activo": True}, {"$set": {"activo": False}})
+    auditoria_service.registrar(
+        db, usuario, "producto", "agregar_a_tienda" if datos.disponible else "sacar_de_tienda", codigo,
+        {"activo": not datos.disponible}, {"activo": datos.disponible},
+        motivo=(datos.motivo or "").strip() or None,
+    )
+    return {"ok": True, "codigo": codigo, "disponible": datos.disponible, "cambio": True}
 
 
 # =====================================

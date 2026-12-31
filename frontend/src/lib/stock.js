@@ -23,6 +23,7 @@ export function etiquetaStock(producto, conCantidad = true) {
   if (Number(producto?.stock) > 0) {
     return conCantidad ? `${producto.stock} unidades disponibles` : "Disponible";
   }
-  if (esAPedido(producto)) return "A pedido";
+  // Sin cartel "A pedido": se vende igual y el plazo lo muestra la ficha.
+  if (esAPedido(producto)) return "Disponible";
   return "Sin stock";
 }

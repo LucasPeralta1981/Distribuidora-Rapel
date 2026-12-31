@@ -103,6 +103,7 @@ from routes.gastos_empresa import router as gastos_empresa_router
 from routes.descuentos import router as descuentos_router
 from routes.reglas_mayorista import router as reglas_mayorista_router
 from routes.auditoria import router as auditoria_router
+from routes.logistica import router as logistica_router
 from services.auditoria_middleware import AuditoriaMiddleware
 # Etapa 4
 from routes.seguridad import router_tienda as seguridad_tienda_router, router_admin as seguridad_admin_router
@@ -254,6 +255,7 @@ for router_etapa in (
     descuentos_router,
     reglas_mayorista_router,
     auditoria_router,
+    logistica_router,
     seguridad_tienda_router,
     seguridad_admin_router,
 ):

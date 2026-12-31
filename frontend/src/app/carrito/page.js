@@ -8,6 +8,8 @@ import { enlaceWhatsApp, mensajeCarrito } from "../../lib/whatsapp";
 import { avisarCambioCarrito } from "../../lib/contadorCarrito";
 import { esCombo } from "../../lib/combos.mjs";
 import MiniaturaCarrito from "../../components/MiniaturaCarrito";
+import { calcularEntrega, resumenEntregaCarrito } from "../../lib/entregas.mjs";
+import { useOpcionesEntrega } from "../../lib/useEntregas";
 
 function suscribirCambiosDeSesion(callback) {
   if (typeof window === "undefined") return () => {};
@@ -43,6 +45,7 @@ export default function CarritoPage() {
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
   const [codigoCupon, setCodigoCupon] = useState("");
+  const opcionesEntrega = useOpcionesEntrega();
   const sesion = useSyncExternalStore(
     suscribirCambiosDeSesion,
     obtenerSesion,
@@ -355,6 +358,7 @@ export default function CarritoPage() {
 
   const items = carrito?.items || [];
   const hayNoDisponibles = items.some((item) => item.no_disponible);
+  const resumenEntrega = resumenEntregaCarrito(items, opcionesEntrega);
 
   // ==========================================
   // PANTALLA
@@ -495,6 +499,16 @@ export default function CarritoPage() {
                           "es-AR"
                         )}
                       </p>
+
+                      {(() => {
+                        const entrega = calcularEntrega(item.entrega, opcionesEntrega);
+                        if (!entrega) return null;
+                        return (
+                          <p className={`mt-2 text-sm font-medium ${entrega.tipo === "inmediato" ? "text-emerald-700" : "text-sky-800"}`} data-entrega={entrega.tipo}>
+                            {entrega.tipo === "inmediato" ? entrega.titulo : entrega.detalle}
+                          </p>
+                        );
+                      })()}
 
                     </div>
                     </div>
@@ -680,6 +694,14 @@ export default function CarritoPage() {
                   </div>
 
                 </div>
+
+                {resumenEntrega && (
+                  <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm" aria-label="Plazo de entrega">
+                    <p className="font-semibold text-slate-800">{resumenEntrega.titulo}</p>
+                    {resumenEntrega.tipo !== "inmediato" && <p className="mt-0.5 text-slate-600">{resumenEntrega.detalle}</p>}
+                    {resumenEntrega.aviso && <p className="mt-0.5 text-xs text-slate-500">{resumenEntrega.aviso}</p>}
+                  </div>
+                )}
 
                 {/* CHECKOUT */}
 

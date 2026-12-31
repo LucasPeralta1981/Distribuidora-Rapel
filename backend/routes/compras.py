@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from database.mongodb import db
+from services import entrega_service
 from services.security_service import verificar_admin
 
 
@@ -231,6 +232,18 @@ def sugerencia_orden_desde_pedido(pedido_id: str):
     en_camino = en_camino_por_codigo(codigos)
     proveedores = _proveedores_por_id()
     por_nombre = {str(p.get("empresa", "")).strip().lower(): p for p in proveedores.values()}
+    config_logistica = entrega_service.obtener_config(db)
+
+    def logistica_de(nombre):
+        """Flete por bulto (interno) y hora de corte del proveedor, para el panel."""
+        entrada = entrega_service.buscar_proveedor(config_logistica, nombre)
+        if not entrada:
+            return {"flete_bulto": None, "hora_corte": "", "plazo": ""}
+        return {
+            "flete_bulto": entrada.get("flete_bulto"),
+            "hora_corte": entrada.get("hora_corte", ""),
+            "plazo": entrada.get("plazo", ""),
+        }
 
     renglones = []
     for item in items_pedido:
@@ -253,6 +266,7 @@ def sugerencia_orden_desde_pedido(pedido_id: str):
                     "disponibilidad": oferta.get("disponibilidad", "DESCONOCIDO"),
                     "link": oferta.get("link", ""),
                     **datos,
+                    **logistica_de(datos["proveedor_nombre"]),
                 })
             if not ofertas and producto.get("proveedor"):
                 # Sin ofertas cargadas: usa el proveedor y el costo de la ficha del producto.
@@ -270,6 +284,7 @@ def sugerencia_orden_desde_pedido(pedido_id: str):
                     "link": "",
                     "desde_ficha": True,
                     **datos,
+                    **logistica_de(datos["proveedor_nombre"]),
                 })
         elegida = elegir_oferta(ofertas)
         cantidad = int(item.get("cantidad") or 0)

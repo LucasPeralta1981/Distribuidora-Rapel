@@ -24,7 +24,7 @@ from services.security_service import (
 from decimal import Decimal
 
 from services.precio_service import precio_para_usuario
-from services import combo_service
+from services import combo_service, entrega_service
 from services.descuento_service import calcular_linea, descuentos_vigentes
 
 
@@ -98,6 +98,10 @@ def ver_carrito(
         }
 
     items_actualizados = []
+    try:
+        config_logistica = entrega_service.obtener_config(db)
+    except Exception:
+        config_logistica = None
     descuentos = descuentos_vigentes(db, email)
     descuento_especial = Decimal("0.00")
     for item in carrito.get("items", []):
@@ -122,6 +126,11 @@ def ver_carrito(
             precio = precio_para_usuario(producto, usuario)
             item_actualizado["precio"] = precio
             item_actualizado["subtotal"] = round(precio * cantidad, 2)
+            if config_logistica is not None and producto.get("venta_habilitada") is not False:
+                # Plazo de entrega para el cliente (sin flete ni datos internos).
+                entrega = entrega_service.entrega_producto(producto, config_logistica, cantidad)
+                if entrega:
+                    item_actualizado["entrega"] = entrega
             if descuentos:
                 linea = calcular_linea(descuentos, producto, Decimal(str(item_actualizado["subtotal"])))
                 if linea["monto"] > 0:

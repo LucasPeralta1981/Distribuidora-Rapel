@@ -33,6 +33,8 @@ PROYECCION_TIENDA = {
         "stock", "a_pedido", "venta_habilitada", "solo_consulta", "destacado",
         "precio", "precio_mayorista", "precio_lista", "precio_oferta",
         "unidad_medida", "venta_minima", "iva", "slug",
+        # Plazo de entrega propio del producto (se convierte en ``entrega``).
+        "plazo_entrega",
         # Internos (piso del precio mayorista); se quitan antes de responder.
         "precio_costo", "maestro_codigo",
     )

@@ -2,7 +2,8 @@
 import Link from "next/link";
 import ImagenProducto from "../lib/ImagenProducto";
 import { codigoVisible, marcaVisible } from "../lib/catalogo.mjs";
-import { disponible, esAPedido, esSoloConsulta } from "../lib/stock";
+import { disponible, esSoloConsulta } from "../lib/stock";
+import { entregaInmediata } from "../lib/entregas.mjs";
 import { enlaceWhatsAppA, formatearPrecio } from "../lib/tienda.mjs";
 import { mensajeProducto } from "../lib/whatsapp";
 import { IconoCarrito, IconoWhatsApp } from "./Iconos";
@@ -30,8 +31,8 @@ export default function TarjetaProducto({ producto, onAgregar, agregando = false
         />
         {consulta ? (
           <span className="absolute left-2 top-2 rounded-full bg-slate-100/95 px-2 py-0.5 text-[10px] font-semibold text-slate-600">Consulta</span>
-        ) : esAPedido(producto) && !(Number(producto.stock) > 0) ? (
-          <span className="absolute left-2 top-2 rounded-full bg-sky-50/95 px-2 py-0.5 text-[10px] font-semibold text-sky-700">A pedido</span>
+        ) : entregaInmediata(producto) ? (
+          <span className="absolute left-2 top-2 rounded-full bg-emerald-50/95 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Entrega inmediata</span>
         ) : null}
       </Link>
 

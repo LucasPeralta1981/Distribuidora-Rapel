@@ -19,6 +19,14 @@ import {
   rutaRubros,
   validarEstadoMasivo,
 } from "../../../lib/estadoMasivo.mjs";
+import {
+  PLAZOS_PRODUCTO,
+  confirmacionTienda,
+  cuerpoTienda,
+  estaEnTienda,
+  hayFiltroTienda,
+  resumenTienda,
+} from "../../../lib/disponibilidad.mjs";
 
 const REDONDEOS = [
   ["peso", "Al peso"],
@@ -71,6 +79,12 @@ export default function AdminProductosPage() {
   const [subcategoriasFaceta, setSubcategoriasFaceta] = useState({ categoria: "", lista: [] });
   const [aviso, setAviso] = useState(null);
   const [editando, setEditando] = useState(null);
+  // Selección de filas para "Agregar a la tienda / Sacar de la tienda".
+  const [seleccion, setSeleccion] = useState(() => new Set());
+  // Cambios del interruptor aplicados en esta vista (sin recargar la tabla).
+  const [enTienda, setEnTienda] = useState({});
+  const [cambiandoTienda, setCambiandoTienda] = useState("");
+  const [masivoTienda, setMasivoTienda] = useState(null);
 
   const clave = `${rutaListadoAdmin(filtros, { pagina })}#${recarga}`;
 
@@ -129,6 +143,7 @@ export default function AdminProductosPage() {
     const id = window.setTimeout(() => {
       setFiltros((f) => ({ ...f, buscar: termino }));
       setPagina(1);
+      setSeleccion(new Set());
     }, 400);
     return () => window.clearTimeout(id);
   }, [busqueda, filtros.buscar]);
@@ -152,8 +167,91 @@ export default function AdminProductosPage() {
     // Al cambiar de categoría se limpia el rubro (depende de la categoría).
     setFiltros((f) => ({ ...f, [campo]: valor, ...(campo === "categoria" ? { subcategoria: "" } : {}) }));
     setPagina(1);
+    setSeleccion(new Set());
   };
-  const recargar = () => setRecarga((n) => n + 1);
+  const recargar = () => {
+    setEnTienda({});
+    setRecarga((n) => n + 1);
+  };
+
+  const disponibleEnTienda = (p) => (p.codigo in enTienda ? enTienda[p.codigo] : estaEnTienda(p));
+
+  async function alternarTienda(producto) {
+    const nuevo = !disponibleEnTienda(producto);
+    setCambiandoTienda(producto.codigo);
+    const r = await pedidoAdmin(`/productos/${encodeURIComponent(producto.codigo)}/tienda`, {
+      method: "PATCH",
+      body: JSON.stringify({ disponible: nuevo }),
+    });
+    setCambiandoTienda("");
+    if (!r.ok) {
+      setAviso({
+        tipo: "error",
+        texto: faltaEnServidor(r.status)
+          ? "El servidor todavía no tiene el interruptor de la tienda. Hay que redesplegar el backend."
+          : mensajeError(r, "No se pudo cambiar la disponibilidad."),
+      });
+      return;
+    }
+    setEnTienda((m) => ({ ...m, [producto.codigo]: nuevo }));
+    setAviso({ tipo: "exito", texto: nuevo ? `"${producto.nombre}" ya está a la venta en la tienda.` : `"${producto.nombre}" salió de la tienda (sigue acá en el panel).` });
+  }
+
+  function alternarSeleccion(codigo) {
+    setSeleccion((actual) => {
+      const nueva = new Set(actual);
+      if (nueva.has(codigo)) nueva.delete(codigo);
+      else nueva.add(codigo);
+      return nueva;
+    });
+  }
+
+  function alternarPagina(marcar) {
+    setSeleccion((actual) => {
+      const nueva = new Set(actual);
+      for (const p of items) {
+        if (marcar) nueva.add(p.codigo);
+        else nueva.delete(p.codigo);
+      }
+      return nueva;
+    });
+  }
+
+  // Paso 1: cuenta cuántos cambian (vista previa) y pide confirmación.
+  async function prepararTienda(accion) {
+    const codigos = Array.from(seleccion);
+    if (!hayFiltroTienda(filtros, codigos)) {
+      setAviso({ tipo: "info", texto: "Elegí un filtro (proveedor, categoría, marca, búsqueda…) o seleccioná productos antes de agregar o sacar en forma masiva." });
+      return;
+    }
+    setMasivoTienda({ accion, cargando: true, codigos });
+    const r = await pedidoAdmin("/productos/estado-masivo", { method: "POST", body: JSON.stringify(cuerpoTienda(filtros, { accion, codigos })) });
+    if (!r.ok) {
+      setMasivoTienda(null);
+      setAviso({ tipo: "error", texto: mensajeError(r, "No se pudo contar los productos.") });
+      return;
+    }
+    setMasivoTienda({ accion, codigos, vista: r.datos, ...confirmacionTienda(r.datos, accion, { seleccion: codigos.length }) });
+  }
+
+  // Paso 2: aplica (queda en Auditoría).
+  async function confirmarTienda() {
+    if (!masivoTienda?.puede) return;
+    const { accion, codigos } = masivoTienda;
+    setMasivoTienda((m) => ({ ...m, aplicando: true }));
+    const r = await pedidoAdmin("/productos/estado-masivo", {
+      method: "POST",
+      body: JSON.stringify(cuerpoTienda(filtros, { accion, codigos, dryRun: false })),
+    });
+    setMasivoTienda(null);
+    if (!r.ok) {
+      setAviso({ tipo: "error", texto: mensajeError(r, "No se pudo aplicar el cambio.") });
+      return;
+    }
+    setSeleccion(new Set());
+    setAviso({ tipo: "exito", texto: resumenTienda(r.datos, accion) });
+    recargar();
+  }
 
   async function eliminar(producto) {
     if (!window.confirm(`¿Eliminar "${producto.nombre}" (código ${producto.codigo})?\n\nDeja de verse en la tienda. Los pedidos anteriores no se modifican.`)) return;
@@ -245,9 +343,9 @@ export default function AdminProductosPage() {
             {proveedores.map((c) => <option key={c}>{c}</option>)}
           </select>
           <select value={filtros.estado} onChange={cambiarFiltro("estado")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Estado">
-            <option value="activos">Activos (en la tienda)</option>
-            <option value="inactivos">Inactivos</option>
-            <option value="todos">Activos e inactivos</option>
+            <option value="activos">Disponibles en la tienda</option>
+            <option value="inactivos">No disponibles</option>
+            <option value="todos">Todos (en la tienda y no)</option>
           </select>
           <select value={filtros.venta} onChange={cambiarFiltro("venta")} className="campo h-9 min-h-0 w-auto py-1 text-sm" aria-label="Venta">
             <option value="">Venta: todas</option>
@@ -264,23 +362,67 @@ export default function AdminProductosPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/70 px-3 py-2 text-sm" aria-label="Disponibilidad en la tienda">
+          <span className="font-medium text-slate-700">
+            {seleccion.size
+              ? `${seleccion.size.toLocaleString("es-AR")} seleccionado${seleccion.size === 1 ? "" : "s"}:`
+              : "Con los filtros de arriba:"}
+          </span>
+          <button type="button" onClick={() => prepararTienda("agregar")} disabled={Boolean(masivoTienda)} className="btn btn-secundario btn-sm">Agregar a la tienda</button>
+          <button type="button" onClick={() => prepararTienda("sacar")} disabled={Boolean(masivoTienda)} className="btn btn-secundario btn-sm">Sacar de la tienda</button>
+          {seleccion.size > 0 && (
+            <button type="button" onClick={() => setSeleccion(new Set())} className="btn btn-fantasma btn-sm">Limpiar selección</button>
+          )}
+          <span className="text-xs text-slate-500">Antes de aplicar te mostramos cuántos productos cambian. Lo que sacás no se borra: queda en «No disponibles».</span>
+        </div>
+        {masivoTienda && (
+          <div role="alertdialog" aria-live="polite" className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900">
+            <p className="min-w-0 flex-1">{masivoTienda.cargando ? "Contando productos…" : masivoTienda.texto}</p>
+            {!masivoTienda.cargando && masivoTienda.puede && (
+              <button type="button" onClick={confirmarTienda} disabled={masivoTienda.aplicando} className="btn btn-primario btn-sm">
+                {masivoTienda.aplicando ? "Aplicando…" : `Sí, ${masivoTienda.accion === "sacar" ? "sacar" : "agregar"} ${Number(masivoTienda.vista?.afectados || 0).toLocaleString("es-AR")}`}
+              </button>
+            )}
+            <button type="button" onClick={() => setMasivoTienda(null)} disabled={masivoTienda.aplicando} className="btn btn-fantasma btn-sm">{masivoTienda.puede ? "Cancelar" : "Cerrar"}</button>
+          </div>
+        )}
+
         <div className={`overflow-x-auto ${cargando ? "opacity-60" : ""}`}>
           <table className="min-w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
+                <th className="w-8 px-3 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label="Seleccionar todos los de esta página"
+                    checked={items.length > 0 && items.every((p) => seleccion.has(p.codigo))}
+                    onChange={(e) => alternarPagina(e.target.checked)}
+                    className="h-4 w-4 accent-[#243f8c]"
+                  />
+                </th>
                 <th className="px-3 py-2">Código</th>
                 <th className="px-3 py-2">Producto</th>
                 <th className="px-3 py-2">Categoría</th>
                 <th className="px-3 py-2 text-right">Base</th>
                 <th className="px-3 py-2 text-right">Coef.</th>
                 <th className="px-3 py-2 text-right">Precio</th>
+                <th className="px-3 py-2">En la tienda</th>
                 <th className="px-3 py-2">Venta</th>
                 <th className="px-3 py-2 text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {items.map((p) => (
-                <tr key={p._id || p.codigo} className="hover:bg-slate-50/70">
+                <tr key={p._id || p.codigo} className={`hover:bg-slate-50/70 ${disponibleEnTienda(p) ? "" : "bg-slate-50/60 text-slate-500"}`}>
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Seleccionar ${p.nombre}`}
+                      checked={seleccion.has(p.codigo)}
+                      onChange={() => alternarSeleccion(p.codigo)}
+                      className="h-4 w-4 accent-[#243f8c]"
+                    />
+                  </td>
                   <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-600">{codigoVisible(p)}</td>
                   <td className="max-w-xs px-3 py-2">
                     <p className="line-clamp-2 text-slate-800">{p.nombre}</p>
@@ -291,23 +433,38 @@ export default function AdminProductosPage() {
                   <td className="whitespace-nowrap px-3 py-2 text-right text-slate-600">{coefDe(p).toLocaleString("es-AR", { maximumFractionDigits: 4 })}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-slate-900">{p.precio == null ? "—" : formatearPrecio(p.precio)}</td>
                   <td className="whitespace-nowrap px-3 py-2">
-                    {p.activo === false
-                      ? <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800">Inactivo</span>
-                      : p.venta_habilitada === false
-                        ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Solo consulta</span>
-                        : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Habilitada</span>}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={disponibleEnTienda(p)}
+                      aria-label={`Disponible en la tienda: ${p.nombre}`}
+                      onClick={() => alternarTienda(p)}
+                      disabled={cambiandoTienda === p.codigo}
+                      title={disponibleEnTienda(p) ? "Se ve en la tienda. Tocá para sacarlo." : "No se ve en la tienda. Tocá para agregarlo."}
+                      className="inline-flex items-center gap-2 disabled:opacity-50"
+                    >
+                      <span className={`relative inline-block h-5 w-9 rounded-full transition ${disponibleEnTienda(p) ? "bg-emerald-500" : "bg-slate-300"}`}>
+                        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${disponibleEnTienda(p) ? "left-[18px]" : "left-0.5"}`} />
+                      </span>
+                      <span className={`text-xs ${disponibleEnTienda(p) ? "text-emerald-700" : "text-slate-500"}`}>{disponibleEnTienda(p) ? "Sí" : "No"}</span>
+                    </button>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {p.venta_habilitada === false
+                      ? <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">Solo consulta</span>
+                      : <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700">Habilitada</span>}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     <div className="inline-flex gap-1.5">
-                      {p.activo !== false && <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>}
+                      <button type="button" onClick={() => setEditando(p)} className="btn btn-secundario btn-sm">Editar</button>
                       <Link href={`/admin/comparador?codigo=${encodeURIComponent(p.codigo)}`} className="btn btn-fantasma btn-sm">Proveedores</Link>
-                      {p.activo !== false && <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>}
+                      {disponibleEnTienda(p) && <button type="button" onClick={() => eliminar(p)} className="btn btn-peligro btn-sm">Eliminar</button>}
                     </div>
                   </td>
                 </tr>
               ))}
               {!cargando && items.length === 0 && (
-                <tr><td colSpan={8} className="px-3 py-8 text-center text-sm text-slate-500">No hay productos con estos filtros.</td></tr>
+                <tr><td colSpan={10} className="px-3 py-8 text-center text-sm text-slate-500">No hay productos con estos filtros.</td></tr>
               )}
             </tbody>
           </table>
@@ -736,6 +893,7 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
     destacado: Boolean(producto.destacado),
     a_pedido: Boolean(producto.a_pedido),
     venta_habilitada: producto.venta_habilitada !== false,
+    plazo_entrega: producto.plazo_entrega || "",
   });
   const [base, setBase] = useState(baseDe(producto) == null ? "" : String(baseDe(producto)));
   const [coeficiente, setCoeficiente] = useState(String(coefDe(producto)));
@@ -844,8 +1002,19 @@ function EditarProducto({ producto, categorias, onCerrar, onGuardado }) {
 
         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-700">
           <label className="flex items-center gap-2"><input type="checkbox" checked={datos.venta_habilitada} onChange={cambia("venta_habilitada")} className="h-4 w-4 accent-[#243f8c]" /> Venta habilitada (si no, solo consulta)</label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.a_pedido} onChange={cambia("a_pedido")} className="h-4 w-4 accent-[#243f8c]" /> A pedido (se vende sin stock)</label>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={datos.a_pedido} onChange={cambia("a_pedido")} className="h-4 w-4 accent-[#243f8c]" /> Se vende sin stock (lo pedimos al proveedor)</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={datos.destacado} onChange={cambia("destacado")} className="h-4 w-4 accent-[#243f8c]" /> Destacado en el inicio</label>
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Campo etiqueta="Plazo de entrega de este producto (sin stock propio)">
+            <select value={datos.plazo_entrega} onChange={cambia("plazo_entrega")} className="campo text-sm">
+              {PLAZOS_PRODUCTO.map((p) => <option key={p.valor} value={p.valor}>{p.texto}</option>)}
+            </select>
+          </Campo>
+          <p className="self-end pb-2 text-xs text-slate-500">
+            Ej.: lubricantes de Castelli que están en Tandil → «En Tandil: entrega inmediata». Con stock propio siempre es entrega inmediata. Los plazos de cada proveedor se editan en Proveedores.
+          </p>
         </div>
 
         <fieldset className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">

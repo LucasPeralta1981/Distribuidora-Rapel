@@ -6,6 +6,7 @@ import Autocompletar from "./Autocompletar";
 import ImagenProducto from "../lib/ImagenProducto";
 import { API_URL, getCurrentUser } from "../lib/api";
 import { codigoVisible, marcaVisible } from "../lib/catalogo.mjs";
+import { entregaInmediata } from "../lib/entregas.mjs";
 import { disponibilidadCorta, itemsDeRespuesta, ordenarProductos, precioTienda, rutaSugerenciasTienda } from "../lib/autocompletar.mjs";
 import { formatearPrecio } from "../lib/tienda.mjs";
 import { IconoLupa } from "./Iconos";
@@ -51,7 +52,7 @@ function SugerenciaTienda({ producto }) {
         ) : (
           <span className="block text-[14px] font-bold text-slate-900">{formatearPrecio(precio.valor)}</span>
         )}
-        {disp.tipo === "pedido" && <span className="block text-[10px] font-semibold text-sky-700">A pedido</span>}
+        {precio.tipo !== "consulta" && entregaInmediata(producto) && <span className="block text-[10px] font-semibold text-emerald-700">Entrega inmediata</span>}
         {disp.tipo === "sin" && precio.tipo !== "consulta" && <span className="block text-[10px] text-slate-400">Sin stock</span>}
         {precio.mayorista && <span className="block text-[10px] font-semibold uppercase text-[#243f8c]">Mayorista</span>}
       </span>

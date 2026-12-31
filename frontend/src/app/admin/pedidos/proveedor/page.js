@@ -352,6 +352,13 @@ function PedirAProveedor() {
                       {copiado === grupo.clave ? "Copiado ✓" : "Copiar texto"}
                     </button>
                     {!grupo.telefono && <span className="text-xs text-slate-500">Este proveedor no tiene teléfono cargado.</span>}
+                    {(grupo.flete_bulto > 0 || grupo.hora_corte) && (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800" title="Dato interno: no sale en la nota ni en la tienda">
+                        {grupo.hora_corte ? `Pedir antes de las ${grupo.hora_corte} h` : ""}
+                        {grupo.hora_corte && grupo.flete_bulto > 0 ? " · " : ""}
+                        {grupo.flete_bulto > 0 ? `Flete aprox. ${formatearPrecio(grupo.flete_bulto)} por bulto (sumalo al costo)` : ""}
+                      </span>
+                    )}
                   </div>
                   <article className="tarjeta p-6 text-[13px] text-slate-800 sm:p-8 print:border-0 print:p-0 print:shadow-none" aria-label={`Nota de pedido a ${grupo.proveedor}`}>
                     <header className="flex items-start justify-between gap-4 border-b-2 border-[#243f8c] pb-4">

@@ -7,6 +7,8 @@ import { API_URL, authFetch, getCurrentUser } from "../../../lib/api";
 import ImagenProducto from "../../../lib/ImagenProducto";
 import { enlaceWhatsApp, mensajeProducto } from "../../../lib/whatsapp";
 import { disponible, etiquetaStock, maximoPedido, esAPedido, esSoloConsulta } from "../../../lib/stock";
+import { calcularEntrega } from "../../../lib/entregas.mjs";
+import { useOpcionesEntrega } from "../../../lib/useEntregas";
 import { marcaVisible } from "../../../lib/catalogo.mjs";
 import { useConfiguracionPublica } from "../../../lib/configuracion";
 import { formatearPrecio } from "../../../lib/tienda.mjs";
@@ -30,6 +32,7 @@ export default function ProductoDetalle() {
   const [mensaje, setMensaje] = useState("");
   const [error, setError] = useState("");
   const configuracion = useConfiguracionPublica();
+  const opcionesEntrega = useOpcionesEntrega();
   const esAdmin = useEsAdmin();
   // Respaldo sólo para el ADMIN: si la ficha pública no trajo el precio de un
   // producto "solo consulta", se lee del listado del panel (con su token).
@@ -199,6 +202,14 @@ export default function ProductoDetalle() {
   const marca = marcaVisible(productoActual);
   const consulta = esSoloConsulta(productoActual) || productoActual.precio == null;
   const numeroWhatsApp = configuracion.whatsapp_numero;
+  // Plazo de entrega con la hora actual de Argentina. Si piden más que el
+  // stock propio, manda el plazo del proveedor.
+  const stockPropio = Number(productoActual.stock) || 0;
+  const cantidadPedida = Number(cantidad) || 1;
+  const entregaVigente = !consulta && productoActual.entrega_si_falta && cantidadPedida > stockPropio
+    ? productoActual.entrega_si_falta
+    : (consulta ? null : productoActual.entrega);
+  const entrega = calcularEntrega(entregaVigente, opcionesEntrega);
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
@@ -272,9 +283,12 @@ export default function ProductoDetalle() {
                 variante="detalle"
               />
             )}
-            <p className={`mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${disponible(productoActual) ? (esAPedido(productoActual) && !(Number(productoActual.stock) > 0) ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800") : consulta ? "bg-slate-200 text-slate-700" : "bg-red-100 text-red-800"}`}>
-              {etiquetaStock(productoActual)}
+            <p className={`mt-2 inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${disponible(productoActual) ? (entrega && entrega.tipo !== "inmediato" ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800") : consulta ? "bg-slate-200 text-slate-700" : "bg-red-100 text-red-800"}`}>
+              {disponible(productoActual) && entrega ? entrega.titulo : etiquetaStock(productoActual)}
             </p>
+            {disponible(productoActual) && entrega && entrega.tipo !== "inmediato" && (
+              <p className="mt-1.5 text-sm text-slate-600" data-entrega={entrega.tipo}>{entrega.detalle}</p>
+            )}
 
             {disponible(productoActual) && (
               <div className="mt-4">
@@ -331,9 +345,9 @@ export default function ProductoDetalle() {
                 </div>
                 <p id="limite-stock" className="mt-2 text-xs text-slate-500">
                   {esAPedido(productoActual)
-                    ? (Number(productoActual.stock) > 0
-                      ? `Hay ${productoActual.stock} en stock; si pedís más, el resto va a pedido.`
-                      : "Producto a pedido: coordinamos la entrega por WhatsApp.")
+                    ? (stockPropio > 0
+                      ? `Hay ${productoActual.stock} con entrega inmediata${productoActual.entrega_si_falta ? "; si pedís más, el resto llega según el plazo de arriba." : "."}`
+                      : (entrega ? "Te avisamos por WhatsApp cuando esté listo." : "Coordinamos la entrega por WhatsApp."))
                     : `Máximo disponible: ${productoActual.stock}`}
                 </p>
               </div>
